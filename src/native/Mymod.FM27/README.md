@@ -2,7 +2,7 @@
 
 The plugin targets .NET 6. The tested host is BepInEx be.760 on Windows Steam FM27 27.1.1. Before building, prepare the SDK and generate the local game's BepInEx interop assemblies as described in the [development setup](../../../docs/DEVELOPMENT.md).
 
-The `生成头像` button opens a Unity UI Toolkit panel inside the current player's page. `ProfileReader`, the verified original-portrait cache and the hair/beard registries supply player facts. Style and identity intent remain separate; a generated image is a candidate until the player explicitly adopts it. Restoring the game portrait removes only this project's mapping and retains candidates and the accepted identity reference.
+Choose `操作 → 生成头像` on the player's page to open the Unity UI Toolkit panel. The header button remains available until FM accepts the menu entry. `ProfileReader`, the verified original-portrait cache and the hair/beard registries supply player facts. Style and identity intent remain separate; a generated image is a candidate until the player explicitly adopts it. Restoring the game portrait removes only this project's mapping and retains candidates and the accepted identity reference.
 
 The panel calls the local Python core through `NativeClient`. The plugin starts a hidden helper when needed, validates its game owner and project path, and the helper exits after its owning game. Normal mode has no development website; ModelScope/OpenAI adapters, JSON configuration, durable image jobs and manual import share the same candidate pipeline. Provider capabilities and live validation are documented in [PROVIDERS](../../../docs/PROVIDERS.md).
 

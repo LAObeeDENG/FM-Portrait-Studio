@@ -17,6 +17,24 @@ class RuntimeProfileDataTests(unittest.TestCase):
     def bind(self, profile):
         return self.store.bind_game_player({**self.identity, "profile": profile})
 
+    def test_portrait_evidence_survives_skin_changes_only_for_exact_player(self):
+        from mymod.brief_export import _confirmed_newgen
+        from mymod.careers import confirmed_witness
+
+        current = "SI.UI.Image.m_imageAddressableID=newgen_5101"
+        profile = {"is_newgen": True, "portrait_target_id": "r-5101", "date_of_birth": "2007-05-21"}
+        for evidence in (self.evidence, current):
+            player = self.bind({**profile, "portrait_evidence": evidence})
+            self.assertEqual(player["portrait_evidence"], evidence)
+            self.assertTrue(_confirmed_newgen(player))
+            self.assertEqual(confirmed_witness(player), ("5101", "2007-05-21"))
+        for invalid in (current + "0", current + " ", current.replace("SI.UI.Image", "Other")):
+            with self.assertRaises(ValueError):
+                self.bind({**profile, "portrait_evidence": invalid})
+            wrong = {**player, "portrait_evidence": invalid}
+            self.assertFalse(_confirmed_newgen(wrong))
+            self.assertIsNone(confirmed_witness(wrong))
+
     def test_legacy_schema_one_empty_containers_survive_the_next_read(self):
         key = self.bind({})['key']
         previous = self.store._player(key)
@@ -39,17 +57,22 @@ class RuntimeProfileDataTests(unittest.TestCase):
         legacy = {'source': 'derived', 'evidence': 'hair-model-v1 (docs/HAIR_MODELS.md); ' + binding}
 
         def read(meta):
-            return self.bind({'is_newgen': True, 'portrait_target_id': 'r-5101', 'portrait_evidence': self.evidence,
+            return self.bind({'is_newgen': True, 'portrait_target_id': 'r-5101', 'portrait_evidence': portrait_evidence,
                               'appearance': {'hair_style': None, 'hair_length': '短发'},
                               'provenance': {'fields': {'appearance.hair_style': meta}}})
 
-        for metadata in (legacy, structured):
+        generic_binding = binding.replace('PersonImage=', 'SI.UI.Image=')
+        for metadata, portrait_evidence, expected_binding in (
+            (legacy, self.evidence, binding),
+            (structured, self.evidence, binding),
+            ({**structured, 'evidence': generic_binding}, 'SI.UI.Image.m_imageAddressableID=newgen_5101', generic_binding),
+        ):
             player = read(metadata)
             expected = '顶部发束微微起伏，额前的短发向前翘起，两侧较贴头。'
             self.assertEqual(player['appearance']['hair_style'], expected)
             source = player['provenance']['fields']['appearance.hair_style']
             self.assertEqual(source['source'], 'derived')
-            self.assertEqual(source['evidence'], 'hair-model-v2; ' + binding)
+            self.assertEqual(source['evidence'], 'hair-model-v2; ' + expected_binding)
             for style in ('studio', 'match'):
                 self.assertEqual(self.store.prompt(player['key'], style)['facts']['发型'], expected)
             for wrong in ({**structured, 'resource_id': 'newgen_5102'},

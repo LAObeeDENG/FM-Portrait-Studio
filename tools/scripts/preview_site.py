@@ -8,7 +8,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / 'site'
-PACKAGE = ROOT / 'local/releases/FM-Portrait-Studio-0.7.0.zip'
+PACKAGE = ROOT / 'local/releases/FM-Portrait-Studio-0.7.1.zip'
 DOCUMENTS = ('README.md', 'LICENSE', 'docs/LICENSING.md', 'docs/THIRD_PARTY_NOTICES.md', 'docs/GUIDE.md',
              'docs/PROVIDERS.md', 'docs/DEVELOPMENT.md')
 DOWNLOAD = '/downloads/' + PACKAGE.name

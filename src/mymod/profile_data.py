@@ -4,6 +4,14 @@ import re
 import unicodedata
 from .hair_models import observed_style
 
+
+def matches_newgen_resource(uid, evidence):
+    return (re.fullmatch(r'[1-9][0-9]{0,18}', uid) is not None and evidence in (
+        'PersonPicture.PersonImage.m_imageAddressableID=newgen_' + uid,
+        'SI.UI.Image.m_imageAddressableID=newgen_' + uid,
+    ))
+
+
 SCALARS = {'age', 'date_of_birth', 'save_date', 'nationality', 'club', 'gender'}
 APPEARANCE_DETAILS = {'eye_colour', 'facial_hair', 'facial_hair_style', 'facial_hair_colour', 'skin_details'}
 APPEARANCE = {'height_cm', 'weight_kg', 'skin_colour', 'hair_colour', 'hair_length', 'hair_style', 'body_type'} | APPEARANCE_DETAILS
@@ -240,7 +248,7 @@ def merge_observed(player, raw, stamp, *, include_scores=False):
                 or not isinstance(evidence, str) or not evidence.strip()
                 or not isinstance(raw.get('is_newgen'), bool) or target.startswith('r-') != raw['is_newgen']):
             raise ValueError('头像资源证据与当前球员 ID 不一致。')
-        if raw['is_newgen'] and evidence != 'PersonPicture.PersonImage.m_imageAddressableID=newgen_' + identity:
+        if raw['is_newgen'] and not matches_newgen_resource(identity, evidence):
             raise ValueError('随机人标记必须来自当前人物的 newgen 头像资源。')
         result.update(portrait_target_id=target, portrait_evidence=evidence[:500], is_newgen=raw['is_newgen'])
         sources['is_newgen'] = {'source': 'game_read', 'evidence': evidence[:500], 'observed_at': stamp}

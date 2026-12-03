@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from .generation import profile_fields
+from .profile_data import matches_newgen_resource
 from .store import Store
 
 
@@ -67,9 +68,8 @@ def export_request(store, request):
 def _confirmed_newgen(player):
     uid = str(player.get("player_id")).removeprefix("r-")
     return (player["source"] != "synthetic" and player.get("is_newgen") is True
-            and re.fullmatch(r"[1-9][0-9]{0,18}", uid) is not None
             and player.get("portrait_target_id") == f"r-{uid}"
-            and player.get("portrait_evidence") == f"PersonPicture.PersonImage.m_imageAddressableID=newgen_{uid}")
+            and matches_newgen_resource(uid, player.get("portrait_evidence")))
 
 
 def _cell(value):

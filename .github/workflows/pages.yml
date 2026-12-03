@@ -20,19 +20,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/configure-pages@v5
-      - name: 设置仓库链接和已发布的安装包
+      - name: 核对网页下载链接和最新正式包
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          download=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '
-            [.[] | select(.draft == false) | .assets[]
-              | select(.name == "FM-Portrait-Studio-0.7.0.zip" and .state == "uploaded")
-              | .browser_download_url][0] // empty')
-          jq -nr --arg repo "$repo" --arg zip "$download" '
-            "window.PORTRAIT_SITE = " + ({
-              sourceUrl: $repo, readmeUrl: ($repo + "#readme"), downloadUrl: $zip
-            } | tojson) + ";"' > site/preview-config.js
+          download=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '
+            (.tag_name | ltrimstr("v")) as $version
+            | .assets[]
+            | select(.name == ("FM-Portrait-Studio-" + $version + ".zip") and .state == "uploaded")
+            | .browser_download_url')
+          test -n "$download"
+          grep -Fq "$download" site/preview-config.js
+          grep -Fq "$download" site/index.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

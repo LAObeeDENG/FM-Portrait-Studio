@@ -104,7 +104,15 @@ internal sealed partial class NativeClient
 
     internal async Task<Portraits> List(Context context)
     {
-        using var response = await Http.GetAsync("api/native/portraits?player_key=" + Uri.EscapeDataString(context.PlayerKey) + "&view_id=" + Uri.EscapeDataString(context.ViewId));
+        var path = "api/native/portraits?player_key=" + Uri.EscapeDataString(context.PlayerKey) + "&view_id=" + Uri.EscapeDataString(context.ViewId);
+        // A closed local connection can race a profile switch. Retry only this read.
+        HttpResponseMessage reply;
+        try { reply = await Http.GetAsync(path); }
+        catch (HttpRequestException error) when (error.InnerException is System.IO.IOException)
+        {
+            reply = await Http.GetAsync(path);
+        }
+        using var response = reply;
         using var result = await Read(response);
         return ParsePortraits(result.RootElement, context);
     }

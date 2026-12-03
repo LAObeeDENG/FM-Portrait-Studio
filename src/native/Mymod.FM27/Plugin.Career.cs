@@ -115,6 +115,8 @@ public sealed partial class Plugin
     internal void BeginCareer(CareerLoad? load)
     {
         CloseWork();
+        LeavePage();
+        _nextPageCheck = 0;
         ResetCareerCleanup();
         _loadId = Guid.NewGuid().ToString("N");
         _load = load;

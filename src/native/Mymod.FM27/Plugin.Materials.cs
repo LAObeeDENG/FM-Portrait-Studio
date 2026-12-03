@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.UIElements;
 
 namespace Mymod.FM27;
 
@@ -22,9 +21,11 @@ public sealed partial class Plugin
         _applyTask != null || _refreshing != null || _reportTask != null || _pickerTask != null ||
         _kitPreviewTask != null || _kitTask != null || _exportTask != null;
 
-    private void ReadOriginal(VisualElement header, string id)
+    private void ReadOriginal(SI.UI.Image? image, string id)
     {
-        try { _original = OriginalPortrait.Capture(header, id); }
+        if (_original != null) UnityEngine.Object.Destroy(_original.Preview);
+        _original = null;
+        try { _original = OriginalPortrait.Capture(image, id); }
         catch (Exception error) { Log.LogWarning("Cannot capture this original portrait: " + error.Message); }
         _panel.SetOriginalPortrait(_original?.Preview, _original == null
             ? "未取得当前球员的原始3D头像" : $"游戏原始3D头像 · ID {id}");
@@ -65,6 +66,7 @@ public sealed partial class Plugin
     {
         RequireIdle();
         if (!remove && _kitFile == null) throw new InvalidOperationException("请先选择并预览球衣图片。");
+        CurrentPage(_context!, _viewId!);
         _kitChanged = true;
         _kitTask = _client.ChangeKit(_context!, remove ? null : _kitFile);
         _panel.SetBusy(true);
@@ -97,6 +99,7 @@ public sealed partial class Plugin
                 var file = task.GetAwaiter().GetResult();
                 if (file != null && _context != null)
                 {
+                    CurrentPage(_context, _viewId!);
                     if (_pickingKit)
                     {
                         _kitFile = file;

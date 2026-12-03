@@ -28,7 +28,7 @@ internal static class AppearanceReader
                 return;
             }
 
-            string binding = $"original portrait cache snapshot; ReportHeader ID={id}; PersonImage={address}; GetIDFromResourceID={key}; " +
+            string binding = $"original portrait cache snapshot; profile ID={id}; SI.UI.Image={address}; GetIDFromResourceID={key}; " +
                 $"cache.RequestedID={requestedId}; same displayed texture; TryDecodeAppearance";
             var pending = new Dictionary<string, (object? Value, string Evidence)>();
             void Add(string name, object? value, string raw)
@@ -62,7 +62,7 @@ internal static class AppearanceReader
                 sources["appearance." + field] = new {
                     source = "derived", resource_id = address, model = model.Name, guid = model.AssetGuid,
                     registry = model.Registry, version = model.Version, index = model.Index,
-                    evidence = $"PersonImage={address}; cache.RequestedID={requestedId}{evidence}"
+                    evidence = $"SI.UI.Image={address}; cache.RequestedID={requestedId}{evidence}"
                 };
             }
             AddStyle("hair_style", head, "HairIndex");

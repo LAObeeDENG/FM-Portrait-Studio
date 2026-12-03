@@ -80,34 +80,56 @@ function Assert-PackRelative([string]$Relative) {
     }
 }
 
+function Get-HostAssembly([string]$Name) {
+    $path = Join-Path $gameRoot "BepInEx\core\$Name.dll"
+    if (!(Test-UpdatePath $path $false)) { throw "已有加载器缺少 $Name.dll。请用原补丁修复，已保留现有文件。" }
+    # Read assembly metadata without running code from the game directory.
+    try { $assembly = [Reflection.AssemblyName]::GetAssemblyName($path) }
+    catch { throw "无法识别 $Name.dll。请检查原补丁是否完整。" }
+    if ($assembly.Name -ne $Name) { throw "已有加载器的 $Name.dll 与文件名不符，请检查原补丁。" }
+    return $assembly.Version
+}
+
 function Assert-FriendHost {
-    $hostCore = Join-Path $gameRoot 'BepInEx\core\BepInEx.Core.dll'
-    $proxy = Join-Path $gameRoot 'winhttp.dll'
     $doorstop = Join-Path $gameRoot 'doorstop_config.ini'
-    $hostVersion = if (Test-Path -LiteralPath $hostCore -PathType Leaf) { (Get-Item -LiteralPath $hostCore).VersionInfo.ProductVersion } else { '' }
-    # ProductVersion of the official be.760 host pinned by package_test_release.py.
-    $expectedVersion = '6.0.0-be.760+a1afbfb169610ffbc1813d83e946c9e2cc0d2d63'
-    if ($hostVersion -ne $expectedVersion -or !(Test-Path -LiteralPath $proxy -PathType Leaf) -or
-        (File-Sha256 $proxy) -ne $hashByPath['host/winhttp.dll'] -or
-        !(Test-Path -LiteralPath (Join-Path $gameRoot 'BepInEx\core\BepInEx.Unity.IL2CPP.dll') -PathType Leaf)) {
-        throw '游戏中已有不同的插件加载器，已保留。请联系测试包提供者核对，不要自行删除已有文件。'
+    $proxy = Join-Path $gameRoot 'winhttp.dll'
+    $build = $null
+    foreach ($name in 'BepInEx.Core','BepInEx.Unity.IL2CPP','BepInEx.Unity.Common','BepInEx.Preloader.Core') {
+        $version = Get-HostAssembly $name
+        $product = (Get-Item -LiteralPath (Join-Path $gameRoot "BepInEx\core\$name.dll")).VersionInfo.ProductVersion
+        if ($version -ne [version]'6.0.0.0' -or $product -notmatch '^6\.0\.0-be\.\d+(\+[0-9a-f]+)?$') {
+            throw "不支持当前加载器（$name $version）。需要 BepInEx 6 IL2CPP x64，已保留原补丁。"
+        }
+        if ($build -and $build -ne $product) { throw "BepInEx 组件混装，$name 版本不同。请用原补丁修复。" }
+        $build = $product
+    }
+    $interop = Get-HostAssembly 'Il2CppInterop.Runtime'
+    $harmony = Get-HostAssembly '0Harmony'
+    if ($interop -lt [version]'1.5.1.0' -or $interop -ge [version]'1.6.0.0' -or
+        $harmony -lt [version]'2.10.2.0' -or $harmony.Major -ne 2) {
+        throw "当前依赖版本暂不支持（Il2CppInterop $interop，Harmony $harmony）。已保留原补丁。"
+    }
+    # Official x64 Doorstop shipped with be.760 and be.793 respectively.
+    $proxies = @($hashByPath['host/winhttp.dll'], '0F39399EBA05DEA9419781187AE2A6B0555AFCDF1859F1319B6213BE7729013B')
+    if (!(Test-UpdatePath $proxy $false) -or (File-Sha256 $proxy) -notin $proxies) {
+        throw '无法确认启动组件 winhttp.dll，已保留原补丁。请提供原补丁名称和版本。'
     }
     $general = Get-UpdateIni $doorstop 'General'
     if (($general.target_assembly -replace '/', '\') -ne 'BepInEx\core\BepInEx.Unity.IL2CPP.dll') {
         throw '现有插件加载器使用其他入口，已保留其配置。'
     }
     if ($general.enabled -ne 'true') { throw '现有 BepInEx 加载器已停用。请确认需要恢复全部插件并明确恢复加载器后再运行。' }
-    $loader = [IO.File]::ReadAllText($doorstop)
+    $loader = Get-UpdateIni $doorstop 'Il2Cpp'
     foreach ($setting in @('coreclr_path', 'corlib_dir')) {
-        $match = [regex]::Match($loader, '(?im)^\s*' + $setting + '\s*=\s*(\S[^\r\n]*)$')
-        if (!$match.Success) { throw '现有插件加载器的运行路径缺失，已保留，请联系测试包提供者核对。' }
-        $component = $match.Groups[1].Value.Trim()
+        $component = $loader[$setting]
+        if (!$component) { throw "加载器缺少 $setting 运行路径。请用原补丁修复。" }
         if (![IO.Path]::IsPathRooted($component)) { $component = Join-Path $gameRoot $component }
         if ($setting -eq 'corlib_dir') { $component = Join-Path $component 'System.Private.CoreLib.dll' }
         if (!(Test-Path -LiteralPath $component -PathType Leaf)) {
             throw '现有插件加载器的运行组件不完整，已保留，请联系测试包提供者核对。'
         }
     }
+    Write-Host "复用已有 BepInEx $($build.Split('+')[0])，保留公共组件和配置。"
 }
 
 function Install-Package {
@@ -189,7 +211,7 @@ $configs = [ordered]@{}
 $configs[$settings] = [ordered]@{enabled=$true; graphics_dir=$graphics} | ConvertTo-Json
 $configs[$cfgPath] = "[Helper]`r`nProjectRoot = $runtime`r`nPythonExecutable = $pythonw`r`n"
 $hostConfig = Join-Path $gameRoot 'BepInEx\config\BepInEx.cfg'
-if (!(Test-Path -LiteralPath $hostConfig)) {
+if ($installHost -and !(Test-Path -LiteralPath $hostConfig)) {
     $configs[$hostConfig] = "[Logging.Console]`r`nEnabled = false`r`n"
 }
 foreach ($path in $configs.Keys) {

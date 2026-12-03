@@ -166,7 +166,7 @@
     <section class="section shell guide" id="guide" aria-labelledby="guide-title">
       <div class="section-intro" data-reveal>
         <h2 id="guide-title">怎么换头像</h2>
-        <p>打开球员资料页，点「生成头像」。</p>
+        <p>在球员资料页打开「操作」菜单，选择「生成头像」。</p>
       </div>
       <figure class="panel-figure" data-reveal>
         <a class="shot panel-shot" href="assets/game-panel-070.jpg" data-lightbox data-caption="生成头像 · 0.7.0 实机" aria-label="放大游戏内面板">
@@ -185,14 +185,14 @@
         <div class="release">
           <h2 id="install-title">下载插件</h2>
           <p class="platform">Windows x64 · Steam FM27<br><span>游戏版本 27.1.1.2511875</span></p>
-          <a class="button primary" id="download" href="#install">下载安装包</a>
-          <p class="package-meta">0.7.0 · ZIP · 约 50 MB</p>
-          <p class="download-note" id="download-note" role="status">安装包尚未公开。</p>
+          <a class="button primary" id="download" href="https://github.com/LAObeeDENG/FM-Portrait-Studio/releases/download/v0.7.1/FM-Portrait-Studio-0.7.1.zip">下载 0.7.1</a>
+          <p class="package-meta">0.7.1 · ZIP · 约 50 MB</p>
+          <p class="download-note" id="download-note" role="status" hidden>安装包尚未公开。</p>
         </div>
         <div class="installation" id="install-steps">
           <h3>安装方法</h3>
-          <ol><li>保存并退出 FM，完整解压安装包。</li><li>打开「安装头像工具.exe」，确认游戏目录，点「安装 / 更新」。</li><li>从 Steam 启动 FM，在球员页打开「生成头像」，配置自己的 API Key。</li></ol>
-          <p>运行环境已包含在安装包里。装好后首次启动 FM 需要联网准备游戏接口。</p>
+          <ol><li>保存并退出 FM，完整解压安装包。</li><li>打开「安装头像工具.exe」，确认游戏目录，点「安装 / 更新」。</li><li>从 Steam 启动 FM，在球员资料页点「操作」→「生成头像」，配置自己的 API Key。</li></ol>
+          <p>安装包自带运行环境。如果其他补丁已安装兼容的 BepInEx，安装器会直接复用。首次启动 FM 需要联网准备游戏接口。</p>
         </div>
       </div>
     </section>
@@ -203,7 +203,7 @@
         <details><summary>在游戏里生成照片需要 API Key 吗？</summary><p>需要。先从「生成设置」打开配置文件，填入自己的 API Key。使用魔搭 ModelScope 时，填写个人访问令牌（Token），即可使用支持模型的免费生图额度，具体以魔搭页面为准。<a href="../docs/PROVIDERS.md">API 配置说明</a></p></details>
         <details><summary>旧版怎么更新？</summary><p>退出 FM 后，打开新版安装器，点「安装 / 更新」。识别到旧版后，安装器会保留密钥、照片和生涯资料。</p></details>
         <details><summary>不用了，怎么卸载？</summary><p>退出 FM，在「文档 / Sports Interactive / FM27 Portrait Test」中打开「卸载头像工具.exe」。默认保留照片和配置备份，不删除游戏存档。安装后可以删掉下载的安装包。</p></details>
-        <details><summary>对游戏环境有什么要求？</summary><p>目前只验证了上面列出的 Steam FM27 版本，FM 资料需位于 Windows 默认文档目录。其他版本和云存档尚未验证。</p></details>
+        <details><summary>对游戏环境有什么要求？</summary><p>实测环境为上面列出的 Steam FM27 版本、默认皮肤和 BepInEx be.760。FM 资料需位于 Windows 默认文档目录。第三方皮肤、其他游戏版本和云存档尚未验证。</p></details>
       </div>
     </section>
   </main>

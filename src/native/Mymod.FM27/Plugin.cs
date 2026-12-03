@@ -21,7 +21,7 @@ using UnityEngine.UIElements;
 
 namespace Mymod.FM27;
 
-[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.0")]
+[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.1")]
 public sealed partial class Plugin : BasePlugin
 {
     internal static Plugin? Instance;
@@ -56,7 +56,9 @@ public sealed partial class Plugin : BasePlugin
     private Action? _openManaged;
     private Il2CppSystem.Action? _openNative;
     private bool _reportedError;
-    private float _nextTick;
+    private float _nextTick, _nextPageCheck;
+    private VisualElement? _observedHeader;
+    private EventCallback<DetachFromPanelEvent>? _headerDetached;
     private Task? _deferredResult;
     private ConfigEntry<string>? _evidencePath;
     private ConfigEntry<int>? _panelWidth;
@@ -79,6 +81,7 @@ public sealed partial class Plugin : BasePlugin
         HairModelReader.Install();
         CareerLoad.Install();
         CareerSave.Install();
+        InstallPortraitMenu();
         Log.LogInfo("Mymod native player-page menu loaded.");
     }
 
@@ -95,7 +98,7 @@ public sealed partial class Plugin : BasePlugin
         var ready = ReadyPanelResult();
         if (now < _nextTick && (ready == null || ready == _deferredResult)) return;
         _nextTick = now + 0.25f;
-        Tick();
+        Tick(ready != null);
         // A refreshing or unbound header can defer a result. Retry it at the normal rate.
         _deferredResult = ready != null && ready == ReadyPanelResult() ? ready : null;
     }
@@ -130,21 +133,46 @@ public sealed partial class Plugin : BasePlugin
         return null;
     }
 
-    private void Tick()
+    // Wake the page check on navigation, without watching every element in the game.
+    private void WatchHeader(VisualElement? header)
+    {
+        if (_observedHeader?.Pointer == header?.Pointer) return;
+        _headerDetached ??= (Action<DetachFromPanelEvent>)(_ => _nextPageCheck = _nextTick = 0);
+        _observedHeader?.UnregisterCallback<DetachFromPanelEvent>(_headerDetached);
+        _observedHeader = header;
+        header?.RegisterCallback<DetachFromPanelEvent>(_headerDetached);
+    }
+
+    private void LeavePage()
+    {
+        WatchHeader(null);
+        ResetPortraitMenu();
+        DetachButton();
+        PlayerPage.Reset();
+        _lastObserved = null;
+    }
+
+    private void Tick(bool completed)
     {
         try
         {
             PollCareer();
             PollApplication();
+            float now = Time.unscaledTime;
+            if (!_panel.IsOpen && !completed && now < _nextPageCheck) return;
             var root = Root();
-            var header = Find(root, "ReportHeader");
-            if (root == null || header == null || Find(header, "PersonPicture") == null)
+            var page = PlayerPage.Resolve(root, polling: !completed && !_panel.IsOpen);
+            if (root == null || page == null)
             {
                 if (_connectWhenReady && _careerState == "refreshing" && _panel.IsOpen) return;
                 if (_openIdentity != null) CloseWork();
+                LeavePage();
+                _nextPageCheck = now + 0.5f;
                 return;
             }
-            var identity = ReadIdentity(header);
+            var header = page.Header;
+            WatchHeader(header);
+            var identity = page.Identity;
             var (name, id) = identity;
             // ReloadPanels briefly unbinds the same player's header while a service
             // reconnect is refreshing resources. Keep this disconnected panel until
@@ -166,7 +194,8 @@ public sealed partial class Plugin : BasePlugin
                 CloseWork();
                 Evidence("panel_closed", name, id);
             }
-            PollBackend(root, header, name, id);
+            PollBackend(root, page, name, id);
+            if (UpdatePortraitMenu(root, header, name, id)) return;
             if (_button?.parent?.Pointer == header.Pointer || Find(header, "mymod-generate-portrait") != null) return;
             DetachButton();
             _openManaged = OpenCurrent;
@@ -202,9 +231,9 @@ public sealed partial class Plugin : BasePlugin
         try
         {
             var root = Root();
-            var header = Find(root, "ReportHeader");
-            if (root == null || header == null) return;
-            var identity = ReadIdentity(header);
+            var page = PlayerPage.Resolve(root);
+            if (root == null || page == null) return;
+            var identity = page.Identity;
             var (name, id) = identity;
             CloseWork();
             Config.Reload();
@@ -248,14 +277,16 @@ public sealed partial class Plugin : BasePlugin
     {
         RequireIdle();
         var context = _context!;
-        var (root, header) = CurrentPage(context, viewId);
+        var (root, page) = CurrentPage(context, viewId);
+        var header = page.Header;
         string provider = _providerId ?? throw new InvalidOperationException("请先选择服务商和模型。");
         string model = _modelId ?? throw new InvalidOperationException("请先选择生图模型。");
         if (useOriginal && (identityMode != "redesign" || _original == null))
             throw new InvalidOperationException("本次无法使用该球员的原始3D头像。");
-        var profile = ProfileReader.Read(root, header, context.PlayerId);
+        var portrait = OriginalPortrait.Find(page.Scope, context.PlayerId);
+        var profile = ProfileReader.Read(root, header, context.PlayerId, portrait);
         var original = useOriginal ? _original : null;
-        var png = original?.Png(header, context.PlayerId);
+        var png = original?.Png(portrait, context.PlayerId);
         Evidence("settings_selected", context.Name, context.PlayerId, style);
         _preparingStyle = style;
         WithCurrentKit(header, profile, () => _prepareTask = _client.Prepare(context, profile, style, identityMode,
@@ -263,19 +294,26 @@ public sealed partial class Plugin : BasePlugin
         _panel.SetBusy(true);
     }
 
-    private (VisualElement Root, VisualElement Header) CurrentPage(NativeClient.Context context, string viewId)
+    private bool IsCurrentPortraitPage(VisualElement root, VisualElement header, string name, string id)
+    {
+        if (Root()?.Pointer != root.Pointer) return false;
+        var page = PlayerPage.Resolve(root);
+        return page != null && page.Header.Pointer == header.Pointer && page.Identity == (name, id);
+    }
+
+    private (VisualElement Root, PlayerPage Page) CurrentPage(NativeClient.Context context, string viewId)
     {
         var root = Root();
-        var header = Find(root, "ReportHeader");
-        if (context.ViewId != viewId || root == null || header == null || _activeSave != context.SaveContext ||
-            ReadIdentity(header) != (context.Name, context.PlayerId))
+        var page = PlayerPage.Resolve(root);
+        if (_viewId != viewId || context.ViewId != viewId || root == null || page == null ||
+            _activeSave != context.SaveContext || page.Identity != (context.Name, context.PlayerId))
             throw new InvalidOperationException("当前人物或存档上下文已变化，请重新打开面板。");
-        return (root, header);
+        return (root, page);
     }
 
     // Only Update touches Unity UI. Reopening or changing player drops the old
     // view's task handles, so delayed responses cannot populate a different view.
-    private void PollBackend(VisualElement root, VisualElement header, string? name, string? id)
+    private void PollBackend(VisualElement root, PlayerPage page, string? name, string? id)
     {
         PollDeletion();
         PollCleanupDecision(root);
@@ -286,13 +324,19 @@ public sealed partial class Plugin : BasePlugin
             _connectWhenReady = false;
             _panel.SetStatus("正在连接本地后台。");
             Dictionary<string, object?> profile;
-            try { profile = ProfileReader.Read(root, header, id); }
+            var header = page.Header;
+            SI.UI.Image? portrait = null;
+            try
+            {
+                portrait = OriginalPortrait.Find(page.Scope, id);
+                profile = ProfileReader.Read(root, header, id, portrait);
+            }
             catch (Exception error)
             {
                 Log.LogWarning("Profile details unavailable: " + error);
                 profile = new Dictionary<string, object?>();
             }
-            ReadOriginal(header, id);
+            ReadOriginal(portrait, id);
             WithCurrentKit(header, profile, () => _connectTask = _client.Connect(viewId, name, id, loadId, save, profile));
         }
         if (_pendingKit is { } pending && pending.Kit.Ready())
@@ -672,19 +716,7 @@ public sealed partial class Plugin : BasePlugin
         return null;
     }
 
-    private static (string? Name, string? Id) ReadIdentity(VisualElement header)
-    {
-        string? name = null, id = null;
-        foreach (var element in Elements(header))
-        {
-            name ??= BoundName(element);
-            id ??= BoundId(element);
-            if (name != null && id != null) break;
-        }
-        return (name, id ?? VisibleId(header));
-    }
-
-    private static string? BoundName(VisualElement element)
+    internal static string? BoundName(VisualElement element)
     {
         var text = element.TryCast<SIText>();
         if (text == null || text.worldBound.width <= 0) return null;
@@ -696,14 +728,17 @@ public sealed partial class Plugin : BasePlugin
         return WebUtility.HtmlDecode(Tags.Replace(value, "")).Trim();
     }
 
-    private static string? BoundId(VisualElement element)
+    internal static string? BoundId(VisualElement element)
     {
         var remapper = element.TryCast<BindingRemapper>();
         var mappings = remapper?.Mappings;
         if (remapper == null || mappings == null) return null;
         foreach (var mapping in mappings)
         {
-            if (mapping.from != "objectID" || !(mapping.to ?? "").EndsWith(".UniqueId", StringComparison.OrdinalIgnoreCase)) continue;
+            string path = mapping.to ?? "";
+            if (mapping.from != "objectID" ||
+                !(path.Equals("person.UniqueId", StringComparison.OrdinalIgnoreCase) ||
+                  path.EndsWith(".person.UniqueId", StringComparison.OrdinalIgnoreCase))) continue;
             var view = remapper.TryCast<IBindableComponent>()?.GetView();
             if (view == null || !GameSubsystems.TryGet<Bindings>(out var bindings) || bindings == null) continue;
             var key = view.Key;
@@ -719,7 +754,7 @@ public sealed partial class Plugin : BasePlugin
         return null;
     }
 
-    private static string? VisibleId(VisualElement header)
+    internal static string? VisibleId(VisualElement header)
     {
         foreach (var element in Elements(header))
         {

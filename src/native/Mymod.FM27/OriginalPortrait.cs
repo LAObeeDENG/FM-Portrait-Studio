@@ -24,12 +24,38 @@ internal sealed record OriginalPortrait(string ResourceId, Texture Source, Textu
             ? new Binding(address!, key, entry, visible!) : null;
     }
 
-    private static GameImage? Image(VisualElement header) =>
-        ProfileReader.Named(ProfileReader.Named(header, "PersonPicture"), "PersonImage")?.TryCast<GameImage>();
-
-    internal static OriginalPortrait? Capture(VisualElement header, string id)
+    // The caller supplies only the verified profile subtree, once per read.
+    internal static GameImage? Find(VisualElement scope, string id)
     {
-        var image = Image(header);
+        GameImage? found = null;
+        foreach (var element in Plugin.Elements(scope))
+        {
+            var image = element.TryCast<GameImage>();
+            if (image == null || !AppearanceValues.CurrentResource(id, image.m_imageAddressableID) ||
+                !Displayed(image)) continue;
+            if (found != null) return null;
+            found = image;
+        }
+        return found;
+    }
+
+    private static bool Displayed(VisualElement image)
+    {
+        var bounds = image.worldBound;
+        var clip = image.worldClip;
+        if (image.panel == null || !(bounds.width > 0 && bounds.height > 0) ||
+            !(clip.width > 0 && clip.height > 0) || !bounds.Overlaps(clip)) return false;
+        for (var node = image; node != null; node = node.parent)
+        {
+            var style = node.resolvedStyle;
+            if (style.display == DisplayStyle.None || style.visibility != Visibility.Visible ||
+                !(style.opacity > 0)) return false;
+        }
+        return true;
+    }
+
+    internal static OriginalPortrait? Capture(GameImage? image, string id)
+    {
         var match = Match(image, id);
         if (match == null) return null;
         var source = match.Visible;
@@ -64,9 +90,9 @@ internal sealed record OriginalPortrait(string ResourceId, Texture Source, Textu
         }
     }
 
-    internal byte[] Png(VisualElement header, string id)
+    internal byte[] Png(GameImage? image, string id)
     {
-        var now = Match(Image(header), id);
+        var now = Match(image, id);
         if (now == null || now.Address != ResourceId || now.Visible != Source)
             throw new InvalidOperationException("当前原始3D头像已变化，请重新打开面板。");
         // The reconstructed Unity PNG encoder fails in FM's IL2CPP interop.

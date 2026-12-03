@@ -7,6 +7,7 @@ import sys
 import warnings
 
 from . import PROJECT_ROOT
+from .profile_data import matches_newgen_resource
 
 
 _SECTIONS = ('game_info', 'save_game_summary', 'weather_manager', 'regeneration_manager')
@@ -18,7 +19,7 @@ def confirmed_witness(player):
     source = (player.get('provenance') or {}).get('fields', {}).get('date_of_birth', {}).get('source')
     if (player.get('source') != 'synthetic' and birthday and source == 'game_read'
             and player.get('is_newgen') is True and player.get('portrait_target_id') == 'r-' + uid
-            and player.get('portrait_evidence') == 'PersonPicture.PersonImage.m_imageAddressableID=newgen_' + uid):
+            and matches_newgen_resource(uid, player.get('portrait_evidence'))):
         return uid, birthday
     return None
 
