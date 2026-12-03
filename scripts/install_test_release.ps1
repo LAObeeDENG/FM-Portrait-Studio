@@ -1,0 +1,274 @@
+param(
+    [Parameter(Mandatory=$true)][string]$GameDir,
+    [switch]$Install
+)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw '本测试包只支持 Windows。' }
+if (![Environment]::Is64BitOperatingSystem) { throw '需要 64 位 Windows。' }
+$gameRoot = (Resolve-Path -LiteralPath $GameDir).Path
+$documents = [Environment]::GetFolderPath('MyDocuments')
+$siRoot = Join-Path $documents 'Sports Interactive'
+$runtime = Join-Path $siRoot 'FM27 Portrait Test'
+$fmUser = Join-Path $siRoot 'Football Manager 27'
+$graphics = Join-Path $fmUser 'graphics'
+$dllPath = Join-Path $gameRoot 'BepInEx\plugins\Mymod.FM27\Mymod.FM27.dll'
+$cfgPath = Join-Path $gameRoot 'BepInEx\config\local.mymod.fm27.cfg'
+$python = Join-Path $runtime 'python\python.exe'
+$pythonw = Join-Path $runtime 'python\pythonw.exe'
+$settings = Join-Path $runtime 'local\native-settings.json'
+$marker = Join-Path $siRoot '.fm27-portrait-test-installing'
+$updateMarker = Join-Path $siRoot '.fm27-portrait-update.json'
+
+function Stream-Sha256([IO.Stream]$Reader) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($Reader)).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+
+function File-Sha256([string]$Path) {
+    $reader = [IO.File]::OpenRead($Path)
+    try { return Stream-Sha256 $reader } finally { $reader.Dispose() }
+}
+
+function Open-PackStream([string]$Relative) {
+    $slash = $Relative.IndexOf('/')
+    if ($slash -gt 0) {
+        $section = $Relative.Substring(0, $slash)
+        if ($archives.ContainsKey($section)) {
+            $entry = $archives[$section].GetEntry($Relative.Substring($slash + 1))
+            if ($null -eq $entry -or !$entry.Name) { throw "组件压缩包缺少文件：$Relative" }
+            return $entry.Open()
+        }
+    }
+    return [IO.File]::OpenRead((Join-Path $PSScriptRoot $Relative))
+}
+
+function Publish-Stream([string]$Path, [IO.Stream]$Source, [string]$Expected) {
+    $directory = [IO.Path]::GetDirectoryName($Path)
+    [IO.Directory]::CreateDirectory($directory) | Out-Null
+    $temp = Join-Path $directory ([IO.Path]::GetRandomFileName())
+    $stream = [IO.File]::Open($temp, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
+    try {
+        try { $Source.CopyTo($stream); $stream.Flush($true) }
+        finally { $stream.Dispose() }
+        if ($Expected -and (File-Sha256 $temp) -ne $Expected) { throw '待安装文件校验失败，请重新解压。' }
+        [IO.File]::Move($temp, $Path)
+    } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+}
+
+function Publish-NewFile([string]$Path, [byte[]]$Bytes) {
+    $reader = [IO.MemoryStream]::new($Bytes, $false)
+    try { Publish-Stream $Path $reader } finally { $reader.Dispose() }
+}
+
+function Publish-PackFile([string]$Relative, [string]$Path) {
+    $reader = Open-PackStream $Relative
+    try {
+        # ZIPs remain open with read sharing only. Recheck the loose plugin at publication.
+        $expected = if ($Relative -eq 'plugin/Mymod.FM27.dll') { $hashByPath[$Relative] }
+        Publish-Stream $Path $reader $expected
+    } finally { $reader.Dispose() }
+}
+
+function Assert-PackRelative([string]$Relative) {
+    foreach ($part in $Relative.Split('/')) {
+        if (!$part -or $part.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0 -or
+            $part.EndsWith('.') -or $part.EndsWith(' ') -or $part -match '^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)') {
+            throw '文件清单路径无效。'
+        }
+    }
+}
+
+function Assert-FriendHost {
+    $hostCore = Join-Path $gameRoot 'BepInEx\core\BepInEx.Core.dll'
+    $proxy = Join-Path $gameRoot 'winhttp.dll'
+    $doorstop = Join-Path $gameRoot 'doorstop_config.ini'
+    $hostVersion = if (Test-Path -LiteralPath $hostCore -PathType Leaf) { (Get-Item -LiteralPath $hostCore).VersionInfo.ProductVersion } else { '' }
+    # ProductVersion of the official be.760 host pinned by package_test_release.py.
+    $expectedVersion = '6.0.0-be.760+a1afbfb169610ffbc1813d83e946c9e2cc0d2d63'
+    if ($hostVersion -ne $expectedVersion -or !(Test-Path -LiteralPath $proxy -PathType Leaf) -or
+        (File-Sha256 $proxy) -ne $hashByPath['host/winhttp.dll'] -or
+        !(Test-Path -LiteralPath (Join-Path $gameRoot 'BepInEx\core\BepInEx.Unity.IL2CPP.dll') -PathType Leaf)) {
+        throw '游戏中已有不同的插件加载器，已保留。请联系测试包提供者核对，不要自行删除已有文件。'
+    }
+    $general = Get-UpdateIni $doorstop 'General'
+    if (($general.target_assembly -replace '/', '\') -ne 'BepInEx\core\BepInEx.Unity.IL2CPP.dll') {
+        throw '现有插件加载器使用其他入口，已保留其配置。'
+    }
+    if ($general.enabled -ne 'true') { throw '现有 BepInEx 加载器已停用。请确认需要恢复全部插件并明确恢复加载器后再运行。' }
+    $loader = [IO.File]::ReadAllText($doorstop)
+    foreach ($setting in @('coreclr_path', 'corlib_dir')) {
+        $match = [regex]::Match($loader, '(?im)^\s*' + $setting + '\s*=\s*(\S[^\r\n]*)$')
+        if (!$match.Success) { throw '现有插件加载器的运行路径缺失，已保留，请联系测试包提供者核对。' }
+        $component = $match.Groups[1].Value.Trim()
+        if (![IO.Path]::IsPathRooted($component)) { $component = Join-Path $gameRoot $component }
+        if ($setting -eq 'corlib_dir') { $component = Join-Path $component 'System.Private.CoreLib.dll' }
+        if (!(Test-Path -LiteralPath $component -PathType Leaf)) {
+            throw '现有插件加载器的运行组件不完整，已保留，请联系测试包提供者核对。'
+        }
+    }
+}
+
+function Install-Package {
+if (!(Test-Path -LiteralPath (Join-Path $gameRoot 'fm.exe') -PathType Leaf)) {
+    throw '请选择包含 fm.exe 的 Football Manager 27 游戏目录。'
+}
+
+$runtimeFiles = @()
+$hostFiles = @()
+$hashByPath = @{}
+Write-Host '正在核对安装文件…'
+foreach ($line in [IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'FILES.sha256'))) {
+    if ($line -notmatch '^([a-f0-9]{64})  (.+)$') { throw '文件清单格式不正确，请重新解压。' }
+    $digest = $Matches[1]
+    $relative = $Matches[2]
+    Assert-PackRelative $relative
+    if ($hashByPath.ContainsKey($relative)) { throw "文件清单路径重复：$relative" }
+    $hashByPath[$relative] = $digest
+    $reader = Open-PackStream $relative
+    try { $actual = Stream-Sha256 $reader } finally { $reader.Dispose() }
+    if ($actual -ne $digest) { throw "文件校验失败：$relative" }
+    if ($relative.StartsWith('runtime/')) { $runtimeFiles += $relative.Substring(8) }
+    if ($relative.StartsWith('host/')) { $hostFiles += $relative.Substring(5) }
+}
+if (!$runtimeFiles.Contains('run.py') -or !$runtimeFiles.Contains('python/pythonw.exe') -or !$runtimeFiles.Contains('卸载头像工具.exe') -or
+    !$hostFiles.Contains('winhttp.dll') -or !$hashByPath.ContainsKey('plugin/Mymod.FM27.dll') -or !$hashByPath.ContainsKey('Update.ps1') -or
+    !$hashByPath.ContainsKey('payload/host.zip') -or !$hashByPath.ContainsKey('payload/runtime.zip')) {
+    throw '安装包不完整，请重新解压。'
+}
+. (Join-Path $PSScriptRoot 'Update.ps1')
+
+$stamp = (File-Sha256 (Join-Path $PSScriptRoot 'FILES.sha256')) + "`n" + $gameRoot.ToUpperInvariant()
+$prior = if ([IO.File]::Exists($marker)) { [IO.File]::ReadAllText($marker) } else { '' }
+$retry = $prior -ceq ($stamp + "`nnew") -or $prior -ceq ($stamp + "`nexisting")
+if ((Test-Path -LiteralPath $marker) -and !$retry) { throw "已有其他安装记录，已保留：$marker" }
+if (!$retry -and ((Test-Path -LiteralPath $updateMarker) -or (Test-Path -LiteralPath $runtime) -or
+    (Test-Path -LiteralPath $dllPath) -or (Test-Path -LiteralPath $cfgPath))) {
+    Update-FriendInstall
+    return
+}
+$proxy = Join-Path $gameRoot 'winhttp.dll'
+$doorstop = Join-Path $gameRoot 'doorstop_config.ini'
+$installHost = if ($retry) { $prior.EndsWith("`nnew") } else {
+    !((Test-Path -LiteralPath (Join-Path $gameRoot 'BepInEx')) -or
+        (Test-Path -LiteralPath $proxy) -or (Test-Path -LiteralPath $doorstop))
+}
+if ($installHost) {
+    foreach ($relative in $hostFiles) {
+        $to = Join-Path $gameRoot $relative
+        if ((Test-Path -LiteralPath $to) -and (File-Sha256 $to) -ne $hashByPath["host/$relative"]) {
+            throw "游戏目录中已有不同文件，未覆盖：$relative。请联系测试包提供者核对。"
+        }
+    }
+} else {
+    Assert-FriendHost
+}
+
+$plugins = Join-Path $gameRoot 'BepInEx\plugins'
+if (Test-Path -LiteralPath $plugins -PathType Container) {
+    $duplicates = @(Get-ChildItem -LiteralPath $plugins -File -Filter 'Mymod.FM27.dll' -Recurse -Force |
+        Where-Object { $_.FullName -ne $dllPath } | ForEach-Object { $_.FullName })
+    if ($duplicates.Count) { throw ("其他位置已有同名插件，请先核对：`n" + ($duplicates -join "`n")) }
+}
+$published = Test-Path -LiteralPath $dllPath
+if ($published -and $retry -and $installHost) {
+    foreach ($relative in $hostFiles) {
+        if (!(Test-Path -LiteralPath (Join-Path $gameRoot $relative) -PathType Leaf)) {
+            throw "安装组件缺失，保留本次记录供核对：$relative"
+        }
+    }
+}
+if ($published -and (!$retry -or (File-Sha256 $dllPath) -ne $hashByPath['plugin/Mymod.FM27.dll'])) {
+    throw "已有同名插件，请先停用旧版并保留自己的配置和资料：$dllPath"
+}
+if ((Test-Path -LiteralPath $runtime) -and !$retry) {
+    throw "测试版运行目录已存在，安装已停止：$runtime"
+}
+$configs = [ordered]@{}
+$configs[$settings] = [ordered]@{enabled=$true; graphics_dir=$graphics} | ConvertTo-Json
+$configs[$cfgPath] = "[Helper]`r`nProjectRoot = $runtime`r`nPythonExecutable = $pythonw`r`n"
+$hostConfig = Join-Path $gameRoot 'BepInEx\config\BepInEx.cfg'
+if (!(Test-Path -LiteralPath $hostConfig)) {
+    $configs[$hostConfig] = "[Logging.Console]`r`nEnabled = false`r`n"
+}
+foreach ($path in $configs.Keys) {
+    if (Test-Path -LiteralPath $path) {
+        if (!$retry -or [IO.File]::ReadAllText($path) -cne $configs[$path]) { throw "已有不同配置，已保留：$path" }
+    } elseif ($published) { throw "安装配置缺失，未清除安装记录：$path" }
+}
+if ($retry) {
+    foreach ($relative in $runtimeFiles) {
+        $to = Join-Path $runtime $relative
+        if ([IO.File]::Exists($to)) {
+            if ((File-Sha256 $to) -ne $hashByPath["runtime/$relative"]) { throw "已有不同文件，已保留：$to" }
+        } elseif ($published) { throw "已发布插件缺少后台文件：$to" }
+    }
+    if ($published -and ![IO.File]::Exists($python)) { throw "找不到已安装的 Python 环境：$python" }
+}
+Write-Host "游戏目录   $gameRoot"
+Write-Host "资料与后台 $runtime"
+Write-Host "头像目录   $graphics"
+if (!$Install) {
+    if ($published) { Write-Host '预检通过，已发布的插件和文件匹配。加 -Install 完成上次安装收尾。' }
+    else { Write-Host '预检通过。实际游戏构建号请在游戏中核对；准备好后加 -Install 安装。' }
+    return
+}
+if ([Diagnostics.Process]::GetProcessesByName('fm').Count) { throw '游戏正在运行。请先保存并正常退出 FM，再点安装。' }
+if ($published) {
+    [IO.File]::Delete($marker)
+    Write-Host '已核对插件、后台和配置，完成上次安装收尾。'
+    return
+}
+if (!$retry) {
+    $hostMode = if ($installHost) { 'new' } else { 'existing' }
+    Publish-NewFile $marker ([Text.Encoding]::UTF8.GetBytes($stamp + "`n" + $hostMode))
+}
+Write-Host '正在安装自带运行组件…'
+foreach ($relative in $runtimeFiles) {
+    $to = Join-Path $runtime $relative
+    if ($retry -and [IO.File]::Exists($to)) {
+        if ((File-Sha256 $to) -ne $hashByPath["runtime/$relative"]) { throw "已有不同文件，已保留：$to" }
+        continue
+    }
+    Publish-PackFile "runtime/$relative" $to
+}
+& $python -I -B -c 'import fmsave,backports.zstd;from PIL import Image;import sys;sys.path.insert(0,sys.argv[1]);from mymod.server import make_server;from mymod.saved_attributes import read_attribute_index' $runtime
+if ($LASTEXITCODE -ne 0) { throw '后台模块或图片、存档依赖未能加载。' }
+if ($installHost) {
+    Write-Host '正在准备游戏插件组件…'
+    foreach ($relative in $hostFiles) {
+        $to = Join-Path $gameRoot $relative
+        if (!(Test-Path -LiteralPath $to)) { Publish-PackFile "host/$relative" $to }
+    }
+}
+foreach ($path in $configs.Keys) {
+    if ($retry -and [IO.File]::Exists($path)) {
+        if ([IO.File]::ReadAllText($path) -cne $configs[$path]) { throw "已有不同配置，已保留：$path" }
+        continue
+    }
+    Publish-NewFile $path ([Text.Encoding]::UTF8.GetBytes($configs[$path]))
+}
+Publish-PackFile 'plugin/Mymod.FM27.dll' $dllPath
+[IO.File]::Delete($marker)
+Write-Host '安装完成。正常从 Steam 启动 FM，载入生涯后在球员页面打开“生成头像”。'
+Write-Host '第一次启动会自动准备游戏接口，可能联网并多等待一会儿；无需另装 Python 或手动下载组件。'
+}
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archives = @{}
+$gate = New-Object Threading.Mutex($false, 'Local\FM27-Portraits-Native-Hotfix')
+$entered = $false
+try {
+    try { $entered = $gate.WaitOne(0) } catch [Threading.AbandonedMutexException] { $entered = $true }
+    if (!$entered) { throw '另一项影像室维护操作正在运行。' }
+    foreach ($name in @('host', 'runtime')) {
+        $archives[$name] = [IO.Compression.ZipFile]::OpenRead((Join-Path $PSScriptRoot "payload/$name.zip"))
+    }
+    Install-Package
+    if ($Install) { Write-Host ('卸载时请双击：' + (Join-Path $runtime '卸载头像工具.exe')) }
+} finally {
+    foreach ($archive in $archives.Values) { $archive.Dispose() }
+    if ($entered) { $gate.ReleaseMutex() }
+    $gate.Dispose()
+}

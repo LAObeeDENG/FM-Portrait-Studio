@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "default_provider": "modelscope",
+  "default_model": "MiniMax/MiniMax-H3-Image",
+  "providers": [
+    {
+      "id": "modelscope",
+      "label": "魔搭 ModelScope",
+      "enabled": true,
+      "protocol": "modelscope_images",
+      "base_url": "https://api-inference.modelscope.cn/v1",
+      "api_key": "",
+      "models": [
+        {
+          "id": "MiniMax/MiniMax-H3-Image",
+          "label": "MiniMax-H3-Image",
+          "enabled": true,
+          "capabilities": {"text_to_image": true, "reference_images": true, "max_reference_images": 2},
+          "generation_defaults": {"size": "1024x1024"}
+        },
+        {
+          "id": "Qwen/Qwen-Image-2.1",
+          "label": "Qwen Image 2.1",
+          "enabled": true,
+          "capabilities": {"text_to_image": true, "reference_images": true, "max_reference_images": 2},
+          "generation_defaults": {"size": "1024x1024"}
+        }
+      ]
+    },
+    {
+      "id": "openai",
+      "label": "OpenAI",
+      "enabled": true,
+      "protocol": "openai_images",
+      "base_url": "https://api.openai.com/v1",
+      "api_key": "",
+      "models": [
+        {
+          "id": "gpt-image-2.6-flare",
+          "label": "GPT Image 2.6 Flare",
+          "enabled": true,
+          "capabilities": {"text_to_image": true, "reference_images": true, "max_reference_images": 2},
+          "generation_defaults": {
+            "size": "1024x1024"
+          }
+        }
+      ]
+    },
+    {
+      "id": "custom-example",
+      "label": "自定义兼容服务示例",
+      "enabled": false,
+      "protocol": "openai_images",
+      "base_url": "https://example.invalid/v1",
+      "api_key": "",
+      "models": [
+        {
+          "id": "replace-with-model-id",
+          "label": "填写服务商模型 ID",
+          "enabled": true,
+          "capabilities": {"text_to_image": true, "reference_images": false, "max_reference_images": 0},
+          "generation_defaults": {}
+        }
+      ]
+    }
+  ]
+}

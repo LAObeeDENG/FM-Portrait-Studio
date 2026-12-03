@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100f16">
+  <meta name="description" content="FM 球员影像室，在 FM27 球员资料页为随机人制作定妆照和赛场近景。读取球员资料，自选模型，预览满意再采用。">
+  <title>FM 球员影像室 · FM27球员头像生成工具</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="preview-config.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="#main" aria-label="FM 球员影像室首页">
+        <img class="brand-mark" src="assets/brand-mark.svg" alt="" width="36" height="36">
+        <span class="brand-copy"><strong>FM 球员影像室</strong><span>FM27球员头像生成工具</span></span>
+      </a>
+      <nav class="section-nav" aria-label="页面栏目">
+        <a href="#features">特点</a><a href="#gallery">效果</a><a href="#guide">怎么用</a>
+      </nav>
+      <nav class="header-actions" aria-label="项目入口">
+        <a class="nav-repository" data-source-link aria-disabled="true" title="仓库公开后可查看">GitHub</a>
+        <a class="nav-download" href="#install">下载</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <div class="shell hero-grid">
+        <div class="hero-copy">
+          <p class="style-label">定妆照 <span aria-hidden="true">/</span> 赛场近景</p>
+          <h1><span class="hero-line"><span>给你的随机人</span></span><span class="hero-line"><em>换张照片。</em></span></h1>
+          <p class="hero-description">在球员资料页生成照片，<br class="desktop-break">挑一张喜欢的当头像。</p>
+          <div class="hero-actions"><a class="button primary" href="#install">下载插件</a><a class="button secondary" data-source-link aria-disabled="true" title="仓库公开后可查看">GitHub 仓库</a></div>
+        </div>
+        <figure class="hero-figure">
+          <div class="portrait-frame">
+            <a class="shot hero-shot" href="assets/studio.png" data-lightbox data-caption="随机人 · 凯文·拜克尔 · MiniMax 文字生成" aria-label="放大定妆照">
+              <img src="assets/studio.png" alt="随机人凯文·拜克尔的定妆照，穿着红黑色多特蒙德门将球衣" width="1024" height="1024" fetchpriority="high">
+              <span class="zoom-icon" aria-hidden="true"></span>
+            </a>
+          </div>
+          <figcaption><span class="player-name"><span class="newgen-label">随机人</span><strong>凯文·拜克尔</strong></span><span>MiniMax · 文字生成</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section shell features" id="features" aria-labelledby="features-title">
+      <div class="section-intro" data-reveal>
+        <h2 id="features-title">照片里的球员细节</h2>
+        <p>用游戏里能读到的发型、胡须、身高和年龄准备照片描述。赛场近景的动作与视线，还会结合球员的位置和多项属性。</p>
+      </div>
+      <div class="feature-main" data-reveal>
+        <figure class="profile-figure">
+          <a class="shot profile-shot" href="assets/game-profile-070.jpg" data-lightbox data-caption="随机人 · 康纳·科利尔 · 采用照片后的球员资料页" aria-label="放大球员资料页">
+            <img src="assets/game-profile-070.jpg" alt="康纳·科利尔的游戏资料页，左侧显示采用后的定妆照，右侧可打开生成头像面板" width="2560" height="1440" loading="lazy">
+            <span class="zoom-icon" aria-hidden="true"></span>
+          </a>
+        </figure>
+        <div class="photo-styles">
+          <div><h3>定妆照</h3><p>自然站立，平视镜头。浅灰背景，从完整头顶拍到上胸。</p></div>
+          <div><h3>赛场近景</h3><p>取比赛中的头肩近景，能看清球员的脸。</p></div>
+        </div>
+      </div>
+      <div class="feature-notes" data-reveal>
+        <div><h3>队友可以共用球衣</h3><p>使用游戏里的球衣款式，或上传一张参考图。同队外场球员共用一款，门将单独设置。</p></div>
+        <div><h3>选择生图模型</h3><p>填好自己的 API Key，就能在游戏里切换模型。也可以添加兼容魔搭或 OpenAI 图片接口的服务。</p><a class="text-link" href="assets/game-settings-070.jpg" data-lightbox data-focus="settings" data-caption="生成设置 · 0.7.0 实机" aria-label="查看游戏内模型设置">模型设置</a></div>
+      </div>
+    </section>
+
+    <section class="comparison-section" id="gallery" aria-labelledby="gallery-title">
+      <div class="shell comparison-layout" data-reveal>
+        <div class="comparison-copy">
+          <h2 id="gallery-title">从游戏原头像<br>到定妆照</h2>
+          <p>选「重新设计」时，可以用球员的游戏原头像作参考。凯文这张定妆照就是 Qwen 这样生成的。</p>
+          <div class="comparison-person"><p class="player-name"><span class="newgen-label">随机人</span>凯文·拜克尔</p><p class="player-team">多特蒙德 · 门将</p></div>
+        </div>
+        <div class="comparison">
+          <div class="comparison-stage">
+            <figure data-image="original">
+              <a class="shot original-shot" href="assets/original-3d.png" data-lightbox data-caption="随机人 · 凯文·拜克尔 · 游戏原头像" aria-label="放大游戏原头像">
+                <img src="assets/original-3d.png" alt="随机人凯文·拜克尔的游戏原头像" width="256" height="256" loading="lazy"><span class="zoom-icon" aria-hidden="true"></span>
+              </a>
+              <figcaption>游戏原头像</figcaption>
+            </figure>
+            <figure data-image="photo">
+              <a class="shot result-shot" href="assets/studio-from-3d.png" data-lightbox data-caption="随机人 · 凯文·拜克尔 · Qwen 参考游戏原头像生成" aria-label="放大 Qwen 定妆照">
+                <img src="assets/studio-from-3d.png" alt="Qwen 以随机人凯文的游戏原头像为参考生成的定妆照" width="1024" height="1024" loading="lazy"><span class="zoom-icon" aria-hidden="true"></span>
+              </a>
+              <figcaption>生成照片</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shell shoots" aria-labelledby="shoots-title">
+      <div class="section-intro" data-reveal>
+        <h2 id="shoots-title">定妆照与赛场近景</h2>
+        <p>采用一张满意的人像后，下次选「保留长相」，就会用它作人脸参考。想换个面孔，也可以重新设计。</p>
+      </div>
+      <div class="shoots-grid" data-reveal>
+        <article class="identity-series" aria-labelledby="collier-title">
+          <div class="series-title">
+            <h3 class="player-name" id="collier-title"><span class="newgen-label">随机人</span>康纳·科利尔</h3>
+            <div class="series-meta"><p>切尔西 · 前腰</p><a class="comparison-link" href="assets/collier-original.png" data-lightbox data-photo="assets/collier-studio.png" data-caption="随机人 · 康纳·科利尔" aria-label="查看康纳的头像对比">头像对比</a></div>
+          </div>
+          <div class="photo-duo">
+            <figure>
+              <a class="shot gallery-shot" href="assets/collier-studio.png" data-lightbox data-caption="随机人 · 康纳·科利尔 · Qwen 文字生成定妆照" aria-label="放大康纳的定妆照">
+                <img src="assets/collier-studio.png" alt="随机人康纳的正面定妆照，中长金发，蓝黄球衣" width="1024" height="1024" loading="lazy"><span class="zoom-icon" aria-hidden="true"></span>
+              </a>
+              <figcaption>定妆照</figcaption>
+            </figure>
+            <figure>
+              <a class="shot gallery-shot" href="assets/collier-match.png" data-lightbox data-caption="随机人 · 康纳·科利尔 · ChatGPT 按插件描述与认可人像生成" aria-label="放大康纳的赛场近景">
+                <img src="assets/collier-match.png" alt="同一名随机人康纳在赛场上侧身接应，视线看向另一侧，沿用蓝黄配色球衣" width="1254" height="1254" loading="lazy"><span class="zoom-icon" aria-hidden="true"></span>
+              </a>
+              <figcaption>赛场近景 · 保留长相</figcaption>
+            </figure>
+          </div>
+        </article>
+        <article class="single-series" aria-labelledby="burke-title">
+          <div class="series-title">
+            <h3 class="player-name" id="burke-title"><span class="newgen-label">随机人</span>马克·伯克</h3>
+            <div class="series-meta"><p>菲尔特 · 后卫</p><a class="comparison-link" href="assets/burke-original.png" data-lightbox data-photo="assets/burke-studio.png" data-caption="随机人 · 马克·伯克" aria-label="查看马克的头像对比">头像对比</a></div>
+          </div>
+          <figure>
+            <a class="shot gallery-shot" href="assets/burke-studio.png" data-lightbox data-caption="随机人 · 马克·伯克 · ChatGPT 按插件描述重新设计" aria-label="放大马克的定妆照">
+              <img src="assets/burke-studio.png" alt="随机人马克的正面定妆照，黑色短发与胡须，米白球衣带绿色描边" width="1254" height="1254" loading="lazy"><span class="zoom-icon" aria-hidden="true"></span>
+            </a>
+            <figcaption>定妆照 · 重新设计</figcaption>
+          </figure>
+        </article>
+      </div>
+    </section>
+
+    <section class="section shell guide" id="guide" aria-labelledby="guide-title">
+      <div class="section-intro" data-reveal>
+        <h2 id="guide-title">怎么换头像</h2>
+        <p>打开球员资料页，点「生成头像」。</p>
+      </div>
+      <figure class="panel-figure" data-reveal>
+        <a class="shot panel-shot" href="assets/game-panel-070.jpg" data-lightbox data-caption="生成头像 · 0.7.0 实机" aria-label="放大游戏内面板">
+          <img src="assets/game-panel-070.jpg" alt="康纳的游戏内面板，已选择赛场近景和保留长相，候选区域显示他此前采用的定妆照" width="2560" height="1440" loading="lazy"><span class="zoom-icon" aria-hidden="true"></span>
+        </a>
+      </figure>
+      <div class="workflow" data-reveal>
+        <div><h3>生成或导入照片</h3><p>选定妆照或赛场近景，再选人物相貌。手头有照片也可以直接导入。</p></div>
+        <div><h3>采用到游戏</h3><p>先在候选里预览，挑中喜欢的那张，再点「采用到游戏」。</p></div>
+        <div><h3>恢复游戏原头像</h3><p>换回原头像后，候选和已认可的人像都会保留。落选的候选可以删除。</p></div>
+      </div>
+    </section>
+
+    <section class="install-section" id="install" aria-labelledby="install-title">
+      <div class="shell install-grid" data-reveal>
+        <div class="release">
+          <h2 id="install-title">下载插件</h2>
+          <p class="platform">Windows x64 · Steam FM27<br><span>游戏版本 27.1.1.2511875</span></p>
+          <a class="button primary" id="download" href="#install">下载安装包</a>
+          <p class="package-meta">0.7.0 · ZIP · 约 50 MB</p>
+          <p class="download-note" id="download-note" role="status">安装包尚未公开。</p>
+        </div>
+        <div class="installation" id="install-steps">
+          <h3>安装方法</h3>
+          <ol><li>保存并退出 FM，完整解压安装包。</li><li>打开「安装头像工具.exe」，确认游戏目录，点「安装 / 更新」。</li><li>从 Steam 启动 FM，在球员页打开「生成头像」，配置自己的 API Key。</li></ol>
+          <p>运行环境已包含在安装包里。装好后首次启动 FM 需要联网准备游戏接口。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shell faq-grid" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title" data-reveal>常见问题</h2>
+      <div class="questions" data-reveal>
+        <details><summary>在游戏里生成照片需要 API Key 吗？</summary><p>需要。先从「生成设置」打开配置文件，填入自己的 API Key。使用魔搭 ModelScope 时，填写个人访问令牌（Token），即可使用支持模型的免费生图额度，具体以魔搭页面为准。<a href="../docs/PROVIDERS.md">API 配置说明</a></p></details>
+        <details><summary>旧版怎么更新？</summary><p>退出 FM 后，打开新版安装器，点「安装 / 更新」。识别到旧版后，安装器会保留密钥、照片和生涯资料。</p></details>
+        <details><summary>不用了，怎么卸载？</summary><p>退出 FM，在「文档 / Sports Interactive / FM27 Portrait Test」中打开「卸载头像工具.exe」。默认保留照片和配置备份，不删除游戏存档。安装后可以删掉下载的安装包。</p></details>
+        <details><summary>对游戏环境有什么要求？</summary><p>目前只验证了上面列出的 Steam FM27 版本，FM 资料需位于 Windows 默认文档目录。其他版本和云存档尚未验证。</p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="footer shell">
+    <a class="footer-brand" href="#main"><img src="assets/brand-mark.svg" alt="" width="26" height="26">FM 球员影像室</a>
+    <nav aria-label="项目资料"><a id="readme-link" href="#install">安装说明</a><a data-source-link aria-disabled="true" title="仓库公开后可查看">GitHub</a></nav>
+  </footer>
+  <dialog id="lightbox" aria-label="图片预览">
+    <div class="lightbox-inner">
+      <div class="lightbox-bar"><span id="lightbox-title"></span><button type="button" id="close-lightbox" autofocus>关闭</button></div>
+      <div class="lightbox-image"><img id="lightbox-img" alt=""></div>
+      <div class="lightbox-compare" hidden>
+        <div class="comparison-stage">
+          <figure><div class="shot original-shot"><img id="compare-original" alt="该球员的游戏原头像"></div><figcaption>游戏原头像</figcaption></figure>
+          <figure><div class="shot"><img id="compare-photo" alt="该球员的生成照片"></div><figcaption>生成照片</figcaption></figure>
+        </div>
+        <p>按球员资料重新设计，未使用游戏原头像作参考。</p>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

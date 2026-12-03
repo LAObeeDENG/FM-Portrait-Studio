@@ -1,0 +1,40 @@
+name: 发布项目网页
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: 设置仓库链接和已发布的安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          download=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '
+            [.[] | select(.draft == false) | .assets[]
+              | select(.name == "FM-Portrait-Studio-0.7.0.zip" and .state == "uploaded")
+              | .browser_download_url][0] // empty')
+          jq -nr --arg repo "$repo" --arg zip "$download" '
+            "window.PORTRAIT_SITE = " + ({
+              sourceUrl: $repo, readmeUrl: ($repo + "#readme"), downloadUrl: $zip
+            } | tojson) + ";"' > site/preview-config.js
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

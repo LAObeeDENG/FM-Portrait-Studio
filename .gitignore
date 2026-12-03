@@ -1,0 +1,76 @@
+# Local runtime and user data
+.venv/
+.vendor/
+local/
+.pytest_cache/
+native/**/bin/
+native/**/obj/
+__pycache__/
+*.pyc
+node_modules/
+.vs/
+.idea/
+.DS_Store
+Thumbs.db
+data/
+outputs/
+backups/
+logs/
+*.log
+
+# Future local credentials
+.env
+.env.*
+!.env.example
+providers.json
+connection.json
+*.key
+*.pem
+*.pfx
+
+# Game data, generated images and distributable/build artifacts stay local
+*.fm
+*.dll
+*.exe
+*.pdb
+*.zip
+*.7z
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.mp4
+
+# Deliberately selected website examples; private runtime images remain ignored.
+!/site/assets/studio.png
+!/site/assets/original-3d.png
+!/site/assets/studio-from-3d.png
+!/site/assets/collier-studio.png
+!/site/assets/collier-match.png
+!/site/assets/burke-studio.png
+!/site/assets/game-profile-070.jpg
+!/site/assets/game-panel-070.jpg
+!/site/assets/game-settings-070.jpg
+!/site/assets/collier-original.png
+!/site/assets/burke-original.png
+
+# Private development context and historical save-specific experiments
+/AGENTS.md
+/CODEX_START.md
+/docs/PROJECT_PLAN.md
+/docs/PROGRESS.md
+/docs/HISTORY.md
+/docs/FILE_LAYOUT.md
+/scripts/compare_portrayal.py
+/scripts/verify_portrayal_fragments.py
+
+# Superseded standalone repair kit and unpacked test installer fixture
+/native/Mymod.Installer/Hotfix.cs
+/native/Mymod.Installer/HOTFIX.md
+/native/Mymod.Installer.Tests/HotfixTests.cs
+/native/Mymod.Installer/UninstallTests.cs
+/scripts/package_native_hotfix.py
+
+# Separate local startup plugin, outside the portrait release
+/native/Mymod.FM27.StartupSkip/
+/scripts/build_startup_skip.ps1

@@ -1,0 +1,56 @@
+{
+  "description": "全部为 synthetic 开发资料。每案使用同样的年龄、身高、肤色和发型，仅改变列出的足球资料。",
+  "player": {
+    "source": "synthetic",
+    "name": "虚构对照球员",
+    "age": 19,
+    "appearance": {"height_cm": 174, "skin_colour": "浅橄榄色", "hair_style": "短直发"}
+  },
+  "cases": [
+    {
+      "id": "wide-carry",
+      "label": "A · 同位置，带球变向的三个条件较齐",
+      "football_profile": {"position": "右前腰", "attributes": {"爆发力": 17, "盘带": 16, "平衡": 15, "视野": 14, "传球": 14, "停球": 13}}
+    },
+    {
+      "id": "wide-receive",
+      "label": "B · 同外貌同位置同爆发力，接应组合更突出",
+      "football_profile": {"position": "右前腰", "attributes": {"爆发力": 17, "盘带": 14, "平衡": 12, "视野": 17, "传球": 16, "停球": 16}}
+    },
+    {
+      "id": "balance-counterfactual",
+      "label": "C · 只将 A 的平衡从 15 降至 8",
+      "football_profile": {"position": "右前腰", "attributes": {"爆发力": 17, "盘带": 16, "平衡": 8, "视野": 14, "传球": 14, "停球": 13}}
+    },
+    {
+      "id": "masked",
+      "label": "D · 侦察区间内，两种选择均有可能",
+      "football_profile": {"position": "右前腰", "attributes": {"爆发力": 17, "盘带": "15–18", "平衡": "12-16", "视野": 14, "传球": "14–16", "停球": "14–17"}}
+    },
+    {
+      "id": "incomplete",
+      "label": "E · 只有两项高值，平衡尚未侦察",
+      "football_profile": {"position": "右前腰", "attributes": {"爆发力": 18, "盘带": 18, "平衡": "—"}}
+    },
+    {
+      "id": "keeper",
+      "label": "F · 门将从封角的一拍入镜",
+      "football_profile": {"position": "门将", "attributes": {"反应": "15–17", "灵活": 16, "防守站位": 15}}
+    },
+    {
+      "id": "low-carry",
+      "label": "G · 与 H 同总分，三个带球条件更齐",
+      "football_profile": {"position": "右前腰", "attributes": {"爆发力": 9, "盘带": 8, "平衡": 8, "视野": 6, "传球": 5, "停球": 5}}
+    },
+    {
+      "id": "low-receive",
+      "label": "H · 与 G 同总分，将两组三项读数互换",
+      "football_profile": {"position": "右前腰", "attributes": {"爆发力": 6, "盘带": 5, "平衡": 5, "视野": 9, "传球": 8, "停球": 8}}
+    },
+    {
+      "id": "single-spike",
+      "label": "I · 爆发力突出，盘带与平衡仍牵制带球",
+      "football_profile": {"position": "右前腰", "attributes": {"爆发力": 18, "盘带": 3, "平衡": 6, "视野": 9, "传球": 8, "停球": 8}}
+    }
+  ]
+}

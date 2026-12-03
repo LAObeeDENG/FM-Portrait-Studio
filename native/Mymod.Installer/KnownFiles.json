@@ -1,0 +1,962 @@
+{
+  "runtime": {
+    "examples/player_examples.json": [
+      "9239566ef01aeda6bf1c8ebe0c777001bece9313be4389807abc0aed7a42c24d"
+    ],
+    "examples/providers.example.json": [
+      "55532293102f597c008c5d9e8746803a4000fa83adc5668dee11afc86986efdd",
+      "b64cf5f465648096f036677b933788a9caa2d221fb8374e1a66db692c8344e8c"
+    ],
+    "mymod/__init__.py": [
+      "7e083772ecb9ae5972ec05198d58f1a7d02cfbf772b8774629c2a7da6b032be0",
+      "55717c1c462f2152e7a8ddd3088ea514faa7bc5743758c17642831a99e26dcd8"
+    ],
+    "mymod/beard_models.py": [
+      "d396fa31e9a78e343b375774ebf985bca8a93a8e9c675a8b9f3b39d53042fb46"
+    ],
+    "mymod/brief_export.py": [
+      "f59f704c21eecc948fb38c9a14c32afd03ba81fedbfcd9bc32983c8bdb9d24ba"
+    ],
+    "mymod/career_cleanup.py": [
+      "354adae6a996fda3a6b1caa229ea5a2bf11de91c2e06da3d5f5b0a32f1074d93"
+    ],
+    "mymod/career_portraits.py": [
+      "11c6cc82ed94aeab697b0961ed8d7cc1b9f6fa9584c82c0a3b3460bf083ceed9"
+    ],
+    "mymod/career_runtime.py": [
+      "aa10a25f0a40585e24dbfe9de78e87ae98329ec3f6dcb7cb0188e2461f961225"
+    ],
+    "mymod/careers.py": [
+      "8c07489a01fc67fe3e4242f2dd951f41d768de2553534215614befb71a97f173"
+    ],
+    "mymod/fm.py": [
+      "26c59d9c0d8187a5e4b97199370c02eff9130980a7e60429070881d6a9293641",
+      "03c996a111e0a12bb915019072a77d249a41d676c70b391273187e7f440b0c0c"
+    ],
+    "mymod/generation.py": [
+      "a0fc3b986e4eedc62a6ee306debb6ecf6bcc50eb8f972e5180de5e8eb2f4efbe",
+      "0bbb9049630448f9e2fe50b62c169c132405076388aafa9b9b15621ef1cc9136"
+    ],
+    "mymod/generation_jobs.py": [
+      "09d48678c95e18ac49996f784f97a1e669ae788fecddb723d569b00be226ca1e",
+      "e467343ff83d745721fe9fb142948659b141bcc510e173aec383b973bbabb355"
+    ],
+    "mymod/hair_models.py": [
+      "613a3411b2d804c6d8e17c8d759f1783379bd571f6bb2dac1cf60ead33d7391c"
+    ],
+    "mymod/helper_runtime.py": [
+      "c0f86df92066ca2294539f3b2a978f279792421ac50792079e103d0ca927acd6"
+    ],
+    "mymod/image_api.py": [
+      "fc847477d2769af9defb110f727a6ae57ca556990050b1e81f919fcbd4ff332c",
+      "c01585ae92c1d7d1927bc0dcc4668769fb931c7fc07331df7355be9d22a8b4a6"
+    ],
+    "mymod/kits.py": [
+      "312cd972cc837b51b0e7cc5485b8171833610874fca82b3d5684442797dd3f65"
+    ],
+    "mymod/locking.py": [
+      "e2c2d743c39347b37c000436f4e54685c7fdbbe685604a742c513062972ddd75"
+    ],
+    "mymod/models.py": [
+      "94c72d7d36b1c5eb7835f00822798bd89d1718becaa4a4773c2dacb61c34c0ea"
+    ],
+    "mymod/native_bridge.py": [
+      "2d09f5be2642bf7770f215f7dde35ab39546b9af9cadf50172336db458668cbf",
+      "b817f8a86b2e32578c88583672d40e68c2ea6d2797f07821245dee043596d14b"
+    ],
+    "mymod/portrayal.py": [
+      "e5ce446c278de93539702daee3499226907ea1d9ffb02ee404bb98902aa5de81"
+    ],
+    "mymod/portrayal_catalog.py": [
+      "320ace77905db3a5bed53689bf604192b85b6397d0ddc297615dc212912020ef"
+    ],
+    "mymod/profile_data.py": [
+      "2ec7eefbf692d2d67bdab8f48137b30e03171ddadc407b07d20a57b02da4a73d"
+    ],
+    "mymod/provider_config.py": [
+      "aeb2711a3b68a298378e695bdf13e74f5735004dfa60f008fe0f3c474ee68a22",
+      "81ce9240176cc7bf48fbf21b239767e47abf465d76855ec4ff1ddff03696482b"
+    ],
+    "mymod/providers.py": [
+      "8b90ed777f8d51ebb14dde15e01770812573bc0267d8e03877137349c1b75b77"
+    ],
+    "mymod/saved_attributes.py": [
+      "ede8050662d200ff6c87d612392c0c93593411d5aa7979e0e257c7c81436646b"
+    ],
+    "mymod/server.py": [
+      "3bd9ef157522926305b27c25e369b47744fcea37704691b0ea60be593c8b1104",
+      "8ef6a3435c0946f5846f236b2b153445f8ecb489b83a5b2e27d06c89b833da71"
+    ],
+    "mymod/store.py": [
+      "d2a3e321672ec42ee4bf6a365a8d637141e3633be0a6d39d7a7c2e9fdf498f78",
+      "2e0588a7029c36f9251862964ddb670283dff491a0325c950c1f05f671917e52",
+      "63451f0568a30ebc6662e2237f5c584441b534bef24481649b4f464f36037ec6"
+    ],
+    "python/LICENSE.txt": [
+      "62bec384df47b0328307db41455ff6ea2559e5546b394ac69148561b21703120"
+    ],
+    "python/_asyncio.pyd": [
+      "0e53f227048492830bf0328bbc3bebc336268821c88c1da1ba1711855b51cd01"
+    ],
+    "python/_bz2.pyd": [
+      "0adf0680f54eec173401230df0aa561aa188c7f4d40e5f2ba790d333c6057d8d"
+    ],
+    "python/_ctypes.pyd": [
+      "487d9041455132d74ed26c0eae514675c31010a926db0cd6c6f391fcccc66c42"
+    ],
+    "python/_decimal.pyd": [
+      "7e8e5d026e22be2669b2ac6175fece6b7fbe2faf1e456fa4785130832d244955"
+    ],
+    "python/_elementtree.pyd": [
+      "5436c3d722e4b7709d20cb9bbb8385253337651417cc6a5d447f7b9e8a9da7a9"
+    ],
+    "python/_hashlib.pyd": [
+      "fc9075f3a836fdcbb826b541f4d1e9382d84c73f830f5f51f8ca3b9ccb9d42cb"
+    ],
+    "python/_lzma.pyd": [
+      "09596ee41dadfabe006429f1cbb7505a3006daa80206ae2dd2d0d8d5936b6229"
+    ],
+    "python/_multiprocessing.pyd": [
+      "56bc0f253e74f965d5565377e40737093ee084a8ca4b4347f2f6bb9c15661c6d"
+    ],
+    "python/_overlapped.pyd": [
+      "b2dcaefadf6194783f24184fd074b83983091d46c6b50e88dc8a652a8569d614"
+    ],
+    "python/_queue.pyd": [
+      "aa1bc394ac6ed619b2525e631665431e9fbd798cd7d8374755efed9c3d325539"
+    ],
+    "python/_socket.pyd": [
+      "03ac131ec3fa4c550d36fa7c5cad3601cbe6c8f18e1a65b9bd8a65ce1131f9e1"
+    ],
+    "python/_sqlite3.pyd": [
+      "721707b1a66b51e2c1a3be964f4d5d0c6eb89dc6671b8ea121a10d46f5041338"
+    ],
+    "python/_ssl.pyd": [
+      "74bfe7a396737cf5910cf4a789d9cf4263ba6ba93c994ce8d5e2f61fa972097d"
+    ],
+    "python/_uuid.pyd": [
+      "0d7589ac0965d1ad7b19bcdfddc726eefa5896aafa6702d68dc9ca6cd58820dc"
+    ],
+    "python/_wmi.pyd": [
+      "927aab8eef564d2dee1bbcf8e11f488789f664eafb4a0d2aacd99e224be2f10a"
+    ],
+    "python/_zoneinfo.pyd": [
+      "12603a4fd550248d86c41d6faef73c77b27e20ccf6a942cea1329ae393742e8b"
+    ],
+    "python/libcrypto-3.dll": [
+      "75495fe0e079ab00d49be740d3c710a0b94e3f74f9648cb7cc9f768fc7f52319"
+    ],
+    "python/libffi-8.dll": [
+      "eff52743773eb550fcc6ce3efc37c85724502233b6b002a35496d828bd7b280a"
+    ],
+    "python/libssl-3.dll": [
+      "8957182a9c385bfd9f3f790921de2ddc614cf91f99edbed4e9e5446a46504e32"
+    ],
+    "python/packages/PIL/AvifImagePlugin.py": [
+      "d64fe66e4ff27d628780faadd129f664d0e713d65a6bdcf4f946bd422d87d6ad"
+    ],
+    "python/packages/PIL/BdfFontFile.py": [
+      "68909057709d4a55dfbffed11595a4a3dfd074c24361b388a686d40c1867ba82"
+    ],
+    "python/packages/PIL/BlpImagePlugin.py": [
+      "ba361f6039637e1136020155f042002882835ad3402084c9e027d6c063de1af8"
+    ],
+    "python/packages/PIL/BmpImagePlugin.py": [
+      "cd3d30275991e278244b490db80c751342c5e555131204fb428b3875e54bc118"
+    ],
+    "python/packages/PIL/BufrStubImagePlugin.py": [
+      "c8f042b828044ba702b1840d0093ed746b4f4db8d481e2576cba22a30fa18f1f"
+    ],
+    "python/packages/PIL/ContainerIO.py": [
+      "bb8bb2fd765e650e4363c66a90c69ba10e92a4f44318ec075dad7bd222db8479"
+    ],
+    "python/packages/PIL/CurImagePlugin.py": [
+      "992c71d697e796375883d1a0261b3438f88844f54bea5e5c8d6167bbf8726590"
+    ],
+    "python/packages/PIL/DcxImagePlugin.py": [
+      "0938ea04cb87adaced56786ee2239e5a4c875376838140a0c146d0790a777636"
+    ],
+    "python/packages/PIL/DdsImagePlugin.py": [
+      "a03adf884e427d56e0f05638c11fa29cc84fe8ba72e6e3eee3de1b47d6e716ae"
+    ],
+    "python/packages/PIL/EpsImagePlugin.py": [
+      "678faa7c7b712bfdf9c7b6536906ced6c66ab8c7a30374d85ca33030cd9730cc"
+    ],
+    "python/packages/PIL/ExifTags.py": [
+      "8a2248027fbdd9877ee789de6bf8b15e6df5eecc13b30f0f0637a46894ca0794"
+    ],
+    "python/packages/PIL/FitsImagePlugin.py": [
+      "3b116af52aad541376f2125ef93785832dc7bb36fb67e815a85cc917d6abf317"
+    ],
+    "python/packages/PIL/FliImagePlugin.py": [
+      "62ee542fd7c0c79c567b933299c316676bdbd059697a84c004f88debc65f6c17"
+    ],
+    "python/packages/PIL/FontFile.py": [
+      "58bf3a4021a8667f50c6cbc7974f7a14794b5bb4c26ba9a91a6e1855a00a8b63"
+    ],
+    "python/packages/PIL/FpxImagePlugin.py": [
+      "a85c06b977caa670404b998193d75c7bfbcecec266e9a634095fdc1350289a09"
+    ],
+    "python/packages/PIL/FtexImagePlugin.py": [
+      "0e8d7591b3a8b44352652b0f1e0d0aa49a6b21618a87345ef29450055e26ef7e"
+    ],
+    "python/packages/PIL/GbrImagePlugin.py": [
+      "8de0ccf95823b05c8e8b04ecb84539938de70f61a85c30f58323af5710367981"
+    ],
+    "python/packages/PIL/GdImageFile.py": [
+      "dd9031c22d100698bd9e9a0be41d86f0720eb512241c83c70ee6be3c77315c2c"
+    ],
+    "python/packages/PIL/GifImagePlugin.py": [
+      "041d5e36d20d6312f93e0a1c37ede1b23b253a0d68b0931df8b68a708596068c"
+    ],
+    "python/packages/PIL/GimpGradientFile.py": [
+      "1e40e531e47d151f2f894dbd73f5b77a70803a6833e6bcc614e82cc6ef0dfe2f"
+    ],
+    "python/packages/PIL/GimpPaletteFile.py": [
+      "11ed314ce1879a6d15375338a7c175cd3b44292d6e5819987c4b1ca6392b01dd"
+    ],
+    "python/packages/PIL/GribStubImagePlugin.py": [
+      "ab11a4fb573e6407003cd220b03728c181ff8e94ee35adaa3b0194b170953a4d"
+    ],
+    "python/packages/PIL/Hdf5StubImagePlugin.py": [
+      "25535b5b9b989001957216e4483096ca67ac0b646e65457f586d79d001db49b9"
+    ],
+    "python/packages/PIL/IcnsImagePlugin.py": [
+      "e6ca44bcfd36458185869db3941a79e96f64f79a16f2bbdd4612a92ed3bbe0bb"
+    ],
+    "python/packages/PIL/IcoImagePlugin.py": [
+      "8e929e093d1f1c9925bdf0cf7bed986a94565ccf8bc14577315d4fb6284c973b"
+    ],
+    "python/packages/PIL/ImImagePlugin.py": [
+      "87ae476922b90329669da7a8f754e3d57480d69e0beb24641fa56a18a40395a2"
+    ],
+    "python/packages/PIL/Image.py": [
+      "6646cf8a0aa91c440293112934d0e0802cd90c207a07137281a1926c3465e23f"
+    ],
+    "python/packages/PIL/ImageChops.py": [
+      "aa3f9d10bf3fa3323cbb36658e5553123da84dc7352821af075ba058c6f4ce72"
+    ],
+    "python/packages/PIL/ImageCms.py": [
+      "7da688dee7037961d3c346ef55a8dfec3a6d787b2c9093e9e6d34a2553a1f702"
+    ],
+    "python/packages/PIL/ImageColor.py": [
+      "96100944dee28c2b8b69ef70a26fe056e58550bb4f664d0d466e2382ed2b3a19"
+    ],
+    "python/packages/PIL/ImageDraw.py": [
+      "01294915e47335edd158415c45c492d54bcef767b4dd51a21d576d9404461000"
+    ],
+    "python/packages/PIL/ImageDraw2.py": [
+      "9ecda8290d6bd903d610a1cfab92d73b549665e8bb19e93cf226fdff76a79f56"
+    ],
+    "python/packages/PIL/ImageEnhance.py": [
+      "9c6ec5314220bc03833fb234df6143d728431daf9b79e77ea0336850000d3e7b"
+    ],
+    "python/packages/PIL/ImageFile.py": [
+      "3de270f19469348052ec2f4937fd6f4cdd487ee998c15590a13fbb2b2032399c"
+    ],
+    "python/packages/PIL/ImageFilter.py": [
+      "36c87a7656c2324b6b675eb82b0718e85d0a983abf35d713b8c1913d2489e0af"
+    ],
+    "python/packages/PIL/ImageFont.py": [
+      "0b8494851d5cd92126e88903fafdd505f163f4f454d72a1dacba0d141a4b123a"
+    ],
+    "python/packages/PIL/ImageGrab.py": [
+      "086bfd888d5a4d3a64d4d9a21cea42ee1e408cb115cfbef0d79c03ddd2fbd70b"
+    ],
+    "python/packages/PIL/ImageMath.py": [
+      "934bf61017576ce1f7f5ff914314a9951a831c3590b683a0f8e17354ea79ff4e"
+    ],
+    "python/packages/PIL/ImageMode.py": [
+      "d6298e37f99ea7fdb5ed1996741d2bbc55c1c9b8c5e2e06da6aabaac90bd7049"
+    ],
+    "python/packages/PIL/ImageMorph.py": [
+      "93b5d16d19caecb69e8124ba690c40e829e6ffcf8acee9bc09464469b00bbe7e"
+    ],
+    "python/packages/PIL/ImageOps.py": [
+      "cafa9bfb486530860c624c9399889a581b2e34b78927eb479a2fe359dd8e5819"
+    ],
+    "python/packages/PIL/ImagePalette.py": [
+      "45c408096fb30600b27d3b9b1de85f9d1d645907102188a79e930d88d5bb8814"
+    ],
+    "python/packages/PIL/ImagePath.py": [
+      "6679c9baf40db5b2918429abeb54c4984875bd5579ffdd163043cbf0ea72e65f"
+    ],
+    "python/packages/PIL/ImageQt.py": [
+      "6f270bf0f2411e2c5f4312b7e08009d93a50d4767e6e80f07f062f493bb34369"
+    ],
+    "python/packages/PIL/ImageSequence.py": [
+      "fbe8d8911099d785df6f2c3ba7909ce60c814b0ca80e7ab26dae766ee9108f95"
+    ],
+    "python/packages/PIL/ImageShow.py": [
+      "f2029eb1dbd9eba059ce3443b8b12b7568332aeab9e33b3ecc74c4fb703ea99e"
+    ],
+    "python/packages/PIL/ImageStat.py": [
+      "cbafd84437cb1ce3717ff7c000bc83ef3f91dae63adbcd850ed1e2d2d288a4c4"
+    ],
+    "python/packages/PIL/ImageText.py": [
+      "cbbdbc984427708ed8afe21c53141502b57dd6838eca813816d7f8faa594aa3b"
+    ],
+    "python/packages/PIL/ImageTk.py": [
+      "576f31c02699504d32328522ecc1f39ae00fdff5694e59492d57c27c940e95c9"
+    ],
+    "python/packages/PIL/ImageTransform.py": [
+      "8d69d1d3ea19c71365ca94bcaba4641391d35203c263abac3dfcbcf189c422fa"
+    ],
+    "python/packages/PIL/ImageWin.py": [
+      "27fddec11b775f810e8c390093a916031f4a0a0766d037ecbb0d86b1baa8e530"
+    ],
+    "python/packages/PIL/ImtImagePlugin.py": [
+      "43d604d4388ecd41dd06336d9575fee504bf1d5e0d12954f50c861da96159d2f"
+    ],
+    "python/packages/PIL/IptcImagePlugin.py": [
+      "5a07318590623d9e2c26c1193960e56a2f5518e2f0f2767aa706c805d3505c43"
+    ],
+    "python/packages/PIL/Jpeg2KImagePlugin.py": [
+      "2e1f0aab8c845a8110ae0a71fa70ab59bc4dece7fa63bf29765f105a5220091d"
+    ],
+    "python/packages/PIL/JpegImagePlugin.py": [
+      "520455ec7590a7372ad0fe52d082f590adf598ef2ac3ffb3457d9c4a081769ad"
+    ],
+    "python/packages/PIL/JpegPresets.py": [
+      "38bacfb90e0ca8ca81ecedcd00ced6feb2d200417cd0f45c468dc96e10b58a73"
+    ],
+    "python/packages/PIL/McIdasImagePlugin.py": [
+      "77159cb1e3322e6aaa8ab6c9c8b2965f694a551c6bead3ef5362ff73d698a14c"
+    ],
+    "python/packages/PIL/MicImagePlugin.py": [
+      "85490810328a3769d2185b43f6161cba8631b08002f1add5d6946f6cbcd9178c"
+    ],
+    "python/packages/PIL/MpegImagePlugin.py": [
+      "f7525282c71c17714b05673bd4353a3f2330299064ae1f173b4bd3772d51b4a9"
+    ],
+    "python/packages/PIL/MpoImagePlugin.py": [
+      "a77a2d046108a1adc47a4399d26cdb08f6808957f8ae5cbee56c046b2f0079bb"
+    ],
+    "python/packages/PIL/MspImagePlugin.py": [
+      "a5c3b0cfad52469b0ff1756398871d329d9e147e4474ccd50a102a63dd9cb2b8"
+    ],
+    "python/packages/PIL/PSDraw.py": [
+      "8303a61dfc2b1ce4a312385f267b877826400444ba31e7930db9c784404746f5"
+    ],
+    "python/packages/PIL/PaletteFile.py": [
+      "6428748a8e9dedfa1a275f9c46baf20e19317aaa372b1dfba8db4e4f2ff4c66c"
+    ],
+    "python/packages/PIL/PalmImagePlugin.py": [
+      "c1cf7ce4a8cc6318334f9dd0e4b8346e72f405f56787a727a60786394b208fe8"
+    ],
+    "python/packages/PIL/PcdImagePlugin.py": [
+      "819b027170c8a845532b6cfe1962a9b53db9a455350143a0a6bdc9d3a7233c28"
+    ],
+    "python/packages/PIL/PcfFontFile.py": [
+      "566c39c442879ed989e35c4b04b04b170868ccf8ece9b73a3e175c32b34a5c9f"
+    ],
+    "python/packages/PIL/PcxImagePlugin.py": [
+      "de3b85748748698e4e728738e1de606268a45c9f7d39442f5b395a94ddff5136"
+    ],
+    "python/packages/PIL/PdfImagePlugin.py": [
+      "62c0eb2e3f64fcb2caf0fccedc58fb44b0054c00b8923ef9a64b3bfc4e5d37a1"
+    ],
+    "python/packages/PIL/PdfParser.py": [
+      "ea722a6d82bee2783fb8c8e73b83189ce4af553dbe0ac8e04138d85b77845a12"
+    ],
+    "python/packages/PIL/PixarImagePlugin.py": [
+      "a78958489e99b851e177ae03b450e093509f549c25608105e463bdcf4c33df4b"
+    ],
+    "python/packages/PIL/PngImagePlugin.py": [
+      "a2e0daf92e893125153d8a012d30b9a6259e82fe36841ecda6ff1d2a809539de"
+    ],
+    "python/packages/PIL/PpmImagePlugin.py": [
+      "0e5d73b94cd0abf6e1d88f241a86453b358bace042dfa68ce35214925c2a7c87"
+    ],
+    "python/packages/PIL/PsdImagePlugin.py": [
+      "308f00e2cfb351e59d96a64e34e4be5a0aaa641365c7b52d83dfede1239c162b"
+    ],
+    "python/packages/PIL/QoiImagePlugin.py": [
+      "60fca52a0771bfbd3d5c3bf46e7e3c0db787f80006154e180f68ceb019711399"
+    ],
+    "python/packages/PIL/SgiImagePlugin.py": [
+      "1acf6d419b289ac80db952c8bf01bc3c13b7bfa93e6db968aa1cb0c5e6fefe81"
+    ],
+    "python/packages/PIL/SpiderImagePlugin.py": [
+      "7f8500ac64f2fbcf9cd884202262dfca77325cf3a354ed88bcdd7ffd9a033d6a"
+    ],
+    "python/packages/PIL/SunImagePlugin.py": [
+      "cddde6e2afdf7fc37808eac728b4206924e8776dc135fca6f7ee3a841f7fb1ed"
+    ],
+    "python/packages/PIL/TarIO.py": [
+      "6a28227e29b71a09b083299061f98bb9b031b830f26e4aef027ac000dbcf259d"
+    ],
+    "python/packages/PIL/TgaImagePlugin.py": [
+      "57fc21d319c1f23a5e36e2be04d049849b8cf9890b3f956dcd59acdf91a58235"
+    ],
+    "python/packages/PIL/TiffImagePlugin.py": [
+      "760a92047f0ad1037e0c85b242b4486bdc1c46304615d748686177c3541826f7"
+    ],
+    "python/packages/PIL/TiffTags.py": [
+      "b0fff0431110dae372f9960305f689997dc60e50c8bae5dfb1fc236f0585a202"
+    ],
+    "python/packages/PIL/WalImageFile.py": [
+      "647699a10bc2cb53f1c39ec2bce2a2706591afe08081b6000417be880ddbaab1"
+    ],
+    "python/packages/PIL/WebPImagePlugin.py": [
+      "7dcc4c8cbb725266615082da2f060be254db4ff81527b01c05e29746b3ea4d72"
+    ],
+    "python/packages/PIL/WmfImagePlugin.py": [
+      "39f197555b7be30242332561afff5f9aecd9b8d67dd61247ba4d9bb07d2c692a"
+    ],
+    "python/packages/PIL/XVThumbImagePlugin.py": [
+      "aee34d7d9b0b869d2222b841026937876e78fd710aa4e39022aba9d2abd473b8"
+    ],
+    "python/packages/PIL/XbmImagePlugin.py": [
+      "7c136acba923d8a8a193e3b7d8626e0bc1d23d576a651edc6ebe8e39105038d6"
+    ],
+    "python/packages/PIL/XpmImagePlugin.py": [
+      "1ae86981783d2a8c6234fe1aca13346129846b127c7099e59e5ed2b4caeebf40"
+    ],
+    "python/packages/PIL/__init__.py": [
+      "3fffff8502f4b59ca61d39cce713d55ffef046954262fce1abac3e97f3803734"
+    ],
+    "python/packages/PIL/__main__.py": [
+      "5fc788a469661df9e9ef36b3a7999d6afdb6f08b5c7f696488c3f4b4b53a5fd7"
+    ],
+    "python/packages/PIL/_avif.cp313-win_amd64.pyd": [
+      "6c6e5d33db5ecd8a28252103c97ac7867d376371875b6baa609947d8e778022a"
+    ],
+    "python/packages/PIL/_avif.pyi": [
+      "cc3f2f0283c2f1a1085637dc90bb45b24456e6c6a255e977fac254036a476867"
+    ],
+    "python/packages/PIL/_binary.py": [
+      "b95d3f4e5dde3d80029f4b27aa5b93139803ab2487989971054db7543d710e56"
+    ],
+    "python/packages/PIL/_deprecate.py": [
+      "dcede15593dee08f34af4e5cc29f286959faca1280e6dbbfea6901698924a680"
+    ],
+    "python/packages/PIL/_imaging.cp313-win_amd64.pyd": [
+      "832167d2ecd950dc2382a9866e346d5886262bc8790bbf24613f56ad19d52f82"
+    ],
+    "python/packages/PIL/_imaging.pyi": [
+      "8d2446dead5dc2204ca8ec0884bb5305edcb30ac2c8b76244dc0dfb0a577d84d"
+    ],
+    "python/packages/PIL/_imagingcms.cp313-win_amd64.pyd": [
+      "4ab7b14029ea0a6bdb7f94b069ad3399d53fd192aaeed7460fbabba61d065b76"
+    ],
+    "python/packages/PIL/_imagingcms.pyi": [
+      "e7f48329eecac13f5a6f911e1bec27e85e6cbff7ecd28db5db1a0f066dc7f88a"
+    ],
+    "python/packages/PIL/_imagingft.cp313-win_amd64.pyd": [
+      "91f0a8e145163803637620517bad32ad5cb551d8a4dc02c3309811af24dbcbcc"
+    ],
+    "python/packages/PIL/_imagingft.pyi": [
+      "535ae9c2a417d6150bbd3028f1f634fc8ad79e0f953ee09755a581523da9d73d"
+    ],
+    "python/packages/PIL/_imagingmath.cp313-win_amd64.pyd": [
+      "d1aafa904aa69eed5008d1ced3b20c049670cd521593d1f0a4ff2ef44f9371cb"
+    ],
+    "python/packages/PIL/_imagingmath.pyi": [
+      "cc3f2f0283c2f1a1085637dc90bb45b24456e6c6a255e977fac254036a476867"
+    ],
+    "python/packages/PIL/_imagingmorph.cp313-win_amd64.pyd": [
+      "e50c8f830f06ced4cca8fd9f5cb10f0918a2d12c6263dd7bc1de1a3666b2102b"
+    ],
+    "python/packages/PIL/_imagingmorph.pyi": [
+      "cc3f2f0283c2f1a1085637dc90bb45b24456e6c6a255e977fac254036a476867"
+    ],
+    "python/packages/PIL/_imagingtk.cp313-win_amd64.pyd": [
+      "a7af2e099caae412470919646d5d1cf36566fbed697c4cd44e926029dd2c4ccf"
+    ],
+    "python/packages/PIL/_imagingtk.pyi": [
+      "cc3f2f0283c2f1a1085637dc90bb45b24456e6c6a255e977fac254036a476867"
+    ],
+    "python/packages/PIL/_tkinter_finder.py": [
+      "1f5530ddd57b8161c88ffa2c527245c56875691b10d8c74aa4d3f7bd0c10716d"
+    ],
+    "python/packages/PIL/_typing.py": [
+      "b2658d157a9fced3fe7deb919155779a9dfe96b6242951db1d7f39a399f555ea"
+    ],
+    "python/packages/PIL/_util.py": [
+      "78ff087e658999b13f3ea6d425be2a4ea18d2e2e334f44d369daebaa6ca483b6"
+    ],
+    "python/packages/PIL/_version.py": [
+      "ef8061e8a3ed8b658ee877f5693d4d2f6fae25b4a44a4e83c654cd528b55e68c"
+    ],
+    "python/packages/PIL/_webp.cp313-win_amd64.pyd": [
+      "77ec2f34c0a33151c7b020dfc987163678e1e3428508117ca8cbc68dfb2af2b1"
+    ],
+    "python/packages/PIL/_webp.pyi": [
+      "cc3f2f0283c2f1a1085637dc90bb45b24456e6c6a255e977fac254036a476867"
+    ],
+    "python/packages/PIL/features.py": [
+      "377f0ed5a0d19df432fc38dc04160c8565863c48dfef72f676b269d44563d454"
+    ],
+    "python/packages/PIL/py.typed": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "python/packages/PIL/report.py": [
+      "ea6ecd3afd5adb8e7bed9889a315fcf62a7925e3a07f63b517de5febed4ae5a3"
+    ],
+    "python/packages/backports/zstd/__init__.py": [
+      "47cdd7c51b1c95138c51b308df07e85c4ba1d34e7ca3f42b2a96b35539330755"
+    ],
+    "python/packages/backports/zstd/__init__.pyi": [
+      "d61133bf39b75bf2e3df34ca43ab61cfcfd77123c70dc5c9c017d1452cdb1387"
+    ],
+    "python/packages/backports/zstd/_cffi/__init__.py": [
+      "29f071e7f109e2312afbd06992fa449698ce7e15d448466cedc6767d72b4f427"
+    ],
+    "python/packages/backports/zstd/_cffi/_blocks_output_buffer.py": [
+      "4669fbd2f3d383618d11dbe2d902983d2b0509d853fcec8da79bbcea636979ba"
+    ],
+    "python/packages/backports/zstd/_cffi/_common.py": [
+      "5953dde675fafe0d670669659b5c22de5be76c3e0d745cd61e7902be0016e780"
+    ],
+    "python/packages/backports/zstd/_cffi/buffer.py": [
+      "114f447abc4ed6a61c44ead4e82721cb87427d1b5d6242d646f36166a539552c"
+    ],
+    "python/packages/backports/zstd/_cffi/compressor.py": [
+      "96ba6d71a48a41b9888630bd56a948ea6c92f012f346b5da310679eb515b4474"
+    ],
+    "python/packages/backports/zstd/_cffi/decompressor.py": [
+      "2f2f861f1b49b8a362d4e9d5f648ded80c78d73b8080e3b135830e9d011697eb"
+    ],
+    "python/packages/backports/zstd/_cffi/zstddict.py": [
+      "030f36aa509be2d61de6d1eeecd931754aca7d4ab08e8ee7cdf7c38fb4142def"
+    ],
+    "python/packages/backports/zstd/_compat.py": [
+      "353bc2e5dc2231f2d9245f038b435e27beb99c4aac044df5bcd4f305d03c71b3"
+    ],
+    "python/packages/backports/zstd/_shutil.py": [
+      "ae514e668125d77ff51fb68fd8cb5b420e7e0e06783851651e825dc45cc76576"
+    ],
+    "python/packages/backports/zstd/_streams.py": [
+      "8b8e943815c748d030e540a023400cb87fb13f75c2f0615a63ec42ef9f156c92"
+    ],
+    "python/packages/backports/zstd/_zstd.cp313-win_amd64.pyd": [
+      "f04a78d1050a639ad50f6cbc03ea2fb2387f3d63f13f291930631dbd45a30939"
+    ],
+    "python/packages/backports/zstd/_zstd.py": [
+      "a01fae6f16979b0d3e8957e00a62141818e511b9c5e1ba5de79f101cad92a455"
+    ],
+    "python/packages/backports/zstd/_zstdfile.py": [
+      "563cff2a6b4f1b58b8de6428335cb9e77214a717e2fe5519d53504dea8ed1ebb"
+    ],
+    "python/packages/backports/zstd/py.typed": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "python/packages/backports/zstd/tarfile.py": [
+      "bc53d904b1a3961858556b1f76622ddd7ba7e9b43d4dec56f8022d5ed4735d7e"
+    ],
+    "python/packages/backports/zstd/tarfile.pyi": [
+      "91f6f1770050d1f82f28e09e9d141dd4e5628a024023cfa9ac90fca691637b62"
+    ],
+    "python/packages/backports/zstd/zipfile/__init__.py": [
+      "2dbfdbfa5365a600ef134fd85bb9df3d016643d79eb406b372a574fcd923a869"
+    ],
+    "python/packages/backports/zstd/zipfile/__init__.pyi": [
+      "31755bc6023970204326e42f8670179177592988cebcd8f6d0e64d89ce00baf2"
+    ],
+    "python/packages/backports/zstd/zipfile/__main__.py": [
+      "e418cdbb27adf0063e3cec28179ac6b7bdb6ac743bb49d157f450551fcf38be2"
+    ],
+    "python/packages/backports/zstd/zipfile/_path/__init__.py": [
+      "0a50ad8096d7db5b2798909331d56d37992bcc7adaf5462243b37bb1dfc7b0b0"
+    ],
+    "python/packages/backports/zstd/zipfile/_path/__init__.pyi": [
+      "bccdf0f6da7c226dc9ba2b717cde26f0950df68c795b37c58cc4ec88a46f92f3"
+    ],
+    "python/packages/backports/zstd/zipfile/_path/glob.py": [
+      "edefea638f250b9e011526141d83b222a06466a68e357b6d780a8b4173d802f7"
+    ],
+    "python/packages/backports/zstd/zipfile/_path/glob.pyi": [
+      "e8f5c0eee1f9df4edeeec58f387cb9d26d55a8603cdb25736a80c92648071f8d"
+    ],
+    "python/packages/backports_zstd-1.8.1.dist-info/METADATA": [
+      "5ee525502d9f4570aa1b5173abfbb1cb66213e3b1373a9f27d03fca78a8813b1"
+    ],
+    "python/packages/backports_zstd-1.8.1.dist-info/RECORD": [
+      "c95c18e651f9973f055c16fe0c8beaa82c9cd80a17a57f4683fbe15938554f25"
+    ],
+    "python/packages/backports_zstd-1.8.1.dist-info/WHEEL": [
+      "7cec89588e4de8fe223cbf7f768042de57f42f867e85c2248cd5798a531296a6"
+    ],
+    "python/packages/backports_zstd-1.8.1.dist-info/licenses/LICENSE.txt": [
+      "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231"
+    ],
+    "python/packages/backports_zstd-1.8.1.dist-info/licenses/LICENSE_zstd.txt": [
+      "836cbda972f74261a12b706adaa7c73daea536ea9640c9a0dcb77b68105be051"
+    ],
+    "python/packages/backports_zstd-1.8.1.dist-info/top_level.txt": [
+      "7068da2cc3a8051d452b4029a23b73595995893b49ec91882bf1f05e212cbed5"
+    ],
+    "python/packages/fmsave-0.14.9.dist-info/METADATA": [
+      "6f49c1d41d18389309e483b3a65c1c6f0d2d07717c0b41bbb9b70ac3148ad1e2"
+    ],
+    "python/packages/fmsave-0.14.9.dist-info/RECORD": [
+      "f3f1df23f9905d7947652697de5ea88a8b39303a2c6440682b7031fcedf10b84"
+    ],
+    "python/packages/fmsave-0.14.9.dist-info/WHEEL": [
+      "316c7ba6ca05eca3524fd1bbda91ad88162e697457417064f69c3947a173624a"
+    ],
+    "python/packages/fmsave-0.14.9.dist-info/entry_points.txt": [
+      "70d7731355f62259d0328a3bbf376865323f8262fbf6c7ab1a49be0559347e7a"
+    ],
+    "python/packages/fmsave-0.14.9.dist-info/licenses/LICENSE": [
+      "5a995d2af6dba319e828b5131599c132075aef3736c04278ba876ce23f79b580"
+    ],
+    "python/packages/fmsave/__init__.py": [
+      "ddd5cd958bc0b0c6c1d1f8bf67fa051e9e554d78db4c45a50a740266ed66cf09"
+    ],
+    "python/packages/fmsave/__main__.py": [
+      "75456fd1fcc3b6455586639b4e257ec9b1e9bd62bb8aadb9aa9ef5075eb9c531"
+    ],
+    "python/packages/fmsave/_checks.py": [
+      "152b9eebb41f8fdf79b0e06a579f70d4db9e0987a39e20fea250db5f48f7730d"
+    ],
+    "python/packages/fmsave/_container.py": [
+      "f3c7a3903a9d809740a8da8281ac5c002219578daf4ea42972d55f297a0baaac"
+    ],
+    "python/packages/fmsave/_context.py": [
+      "f4b639520bf61c00beb4c2154cb80c4c240951c86a75ed893477996dd47b3654"
+    ],
+    "python/packages/fmsave/_errors.py": [
+      "bdf38e1f8237fcaa99caf082b0cd750c71d2041e64e3519673666181a999fe02"
+    ],
+    "python/packages/fmsave/_frozen.py": [
+      "4d390e140bdf7a9595b6ca1b8ba111773692f1ac8a8b06f06b6dba5930e75042"
+    ],
+    "python/packages/fmsave/_layouts/__init__.py": [
+      "b37ff1665630e8060897a2d12370c6744b0a1ac8ab65aa0bd79edd47f849045c"
+    ],
+    "python/packages/fmsave/_layouts/fm26_26_1_0.py": [
+      "1efde44f26e4b25e22d873ddaaad54e391345ec5063067e0021f974b487a6023"
+    ],
+    "python/packages/fmsave/_layouts/fm26_26_3_2.py": [
+      "e6433f689c65f09e2c165524f5ca09e1e1c761bed1856acaa70a4580c1e27a01"
+    ],
+    "python/packages/fmsave/_layouts/fm27_27_0_0.py": [
+      "99f5657d898df91d46bd9251ae70af0739f6951be0e60c3e95398d0636428fc6"
+    ],
+    "python/packages/fmsave/_layouts/fm27_27_1_0.py": [
+      "046636c12c88c675eb3c61e1dba874fb479560110c0113522478cbef70d6d1cb"
+    ],
+    "python/packages/fmsave/_package.py": [
+      "0e8bd16943cffed6a75711ac252ea585e84457313602459e1221757657eff73f"
+    ],
+    "python/packages/fmsave/_reader_stats.py": [
+      "646d0072d9271d4380dc4dd0085c7d770035e7a7e37a0633fd599dc9867e983e"
+    ],
+    "python/packages/fmsave/_save.py": [
+      "c8d910cf2429c9e76152ca54095c5529afe7ccda3b147a19cc89c50381c8b264"
+    ],
+    "python/packages/fmsave/_scan.py": [
+      "6040ac2fa50a817be8f3d0e812ed2f47cf49afd2e044a3d02b308b54d8736bd8"
+    ],
+    "python/packages/fmsave/_scouting_v1.json": [
+      "7976d9e76a597b30a8ddc66a80e338fefa5836b099a46a8e2c19ba5b22c874fe"
+    ],
+    "python/packages/fmsave/_status.py": [
+      "b51eacfbc18daec6627c928d33d107740d28258d439649c261914add93614aba"
+    ],
+    "python/packages/fmsave/_version.py": [
+      "dfd2afb260d39329747e8c31fec8d7c89327c1fb8259b8fed91d8155908c127f"
+    ],
+    "python/packages/fmsave/checks.py": [
+      "78a2dcd58197f75d2874bdc6514ac2e94348ee8bf694308ac5924b4d35548e33"
+    ],
+    "python/packages/fmsave/cli.py": [
+      "4c1c3d594e0f8a9bfdf10cf2dde92afb359bf5f92935ef3b55a1214aaf624719"
+    ],
+    "python/packages/fmsave/export.py": [
+      "748d3e519d94d99ad6246e238826f808f8a03e4187d8c96be1740365872ef2e6"
+    ],
+    "python/packages/fmsave/models/__init__.py": [
+      "04cbfb22ae3c4aceb4b2624d92868639e62fd578b17dbaee765b814f4142d066"
+    ],
+    "python/packages/fmsave/models/affiliates.py": [
+      "d62a5676cc3c8b0f79b11ed9dd17265bd1b73c059c906a0b53483da7a2e38c43"
+    ],
+    "python/packages/fmsave/models/clubs.py": [
+      "d78339185d69b405955010edc2502e778e4114a84b94ec01147566b702a35e75"
+    ],
+    "python/packages/fmsave/models/common.py": [
+      "cc8d85b3ffe6a2dbb6bdc2a2cb60a3b6da39da78f89f2303a32627781987aaa9"
+    ],
+    "python/packages/fmsave/models/competitions.py": [
+      "48bb6e29dc8b3776b3550b1736a6c3a9a052e18f238fc11c22801e8188778b5f"
+    ],
+    "python/packages/fmsave/models/contracts.py": [
+      "80b42857b010bb0933aebced9f901638bd1948052a717df8ca9b2139ac054a5d"
+    ],
+    "python/packages/fmsave/models/facilities.py": [
+      "25436dacf49cd51b702eea1543120c91e9dff604d9a985f6a9c1519437dd3e9c"
+    ],
+    "python/packages/fmsave/models/finances.py": [
+      "8f99ac2bec06ca2e825394ea9a39b6590e90583e48f9814779ad7e259d8efb1b"
+    ],
+    "python/packages/fmsave/models/fixtures.py": [
+      "77449a8db594785bffa33a3fab2c76b13769321846654d848978a6674f071bbe"
+    ],
+    "python/packages/fmsave/models/injuries.py": [
+      "ecb73ba735042292cfbcf15fee38084fb0d49613014760af40196db90aad8cb0"
+    ],
+    "python/packages/fmsave/models/jobs.py": [
+      "6af0a67d0a8b9bb1d2e63159a535008c3f5c8d7e1994fdff256d32a11a238e57"
+    ],
+    "python/packages/fmsave/models/league_tables.py": [
+      "592ce08dda6930f8270fbf143938cf50a7fdc82ff3e6e8dcdf1173bc378c8545"
+    ],
+    "python/packages/fmsave/models/managed.py": [
+      "5f54c785f59c8c0147f1c52850591fde87c2cfa30ce4d30bcac5e04eeb042411"
+    ],
+    "python/packages/fmsave/models/matches.py": [
+      "5cbaa042c78449ba445de2ae76f9d23a2d633d5b16bdad0760a519d27cfae006"
+    ],
+    "python/packages/fmsave/models/meta.py": [
+      "329d7980a171a0be3e25d18ce453f572ef13de4767acac52725328c1c0b6af7d"
+    ],
+    "python/packages/fmsave/models/nations.py": [
+      "b4b3efd2c976cc94f205fae16a640705e1b69a586ff0af9aab69e74a0312781b"
+    ],
+    "python/packages/fmsave/models/officials.py": [
+      "3b2dcd89bdca0b917a5846ae918ba4f242587092807c0087538861054ad9b79c"
+    ],
+    "python/packages/fmsave/models/players.py": [
+      "385b184221ba3adde2368a43712119f9ff6450201cc6105181ab208d9aa269e9"
+    ],
+    "python/packages/fmsave/models/rules.py": [
+      "d0fdcb92a0d8166d4074775856a9cb9d221c4c163ae65b344edb5a51b1465091"
+    ],
+    "python/packages/fmsave/models/season_history.py": [
+      "965b45205d1fd7676fd49045e9e7eaa4e821ac5a338c3c99dbbbaa02017c8667"
+    ],
+    "python/packages/fmsave/models/season_stats.py": [
+      "f43cdb3a5380ece472e5ac586199aabf188e4250f4b375ace9e7666a6ef6ebbe"
+    ],
+    "python/packages/fmsave/models/squad_planner.py": [
+      "93c020f14a520c406738a5409f7fd8d51d5e49ca39aefe96f9f5406302bbd2a9"
+    ],
+    "python/packages/fmsave/models/stadiums.py": [
+      "785a189685d2212c8fbee6646952fb581ce1476b9f1d8abcd8cfcc7a9ccf1edf"
+    ],
+    "python/packages/fmsave/models/staff.py": [
+      "072cf6fad3512b2a0754ae67ccdb2e32ea5266e75cfeb4310c88209b48d92f24"
+    ],
+    "python/packages/fmsave/models/suspensions.py": [
+      "005dc0c8b7476d62a157be76404dab1880f36907ef6f192a95cc950eafb19b09"
+    ],
+    "python/packages/fmsave/models/tactics.py": [
+      "5ea88a63ea22d1f4a1938d0004e06dc8fcc2110022887758e6bb57ca0daf6339"
+    ],
+    "python/packages/fmsave/models/team_match_stats.py": [
+      "33da8212c517d7c43baaeeed85c0bd6f96c6308a73644d17ca929170cdf5a719"
+    ],
+    "python/packages/fmsave/models/training.py": [
+      "d15d0d10430cb1b0e4d8f25721e81ea1e941dec6d8ec9a293277839597fd5fc4"
+    ],
+    "python/packages/fmsave/name_maps.py": [
+      "679731b9a3475add8123c2e0716f4b05154546943c269435096cc3b9c279c6b3"
+    ],
+    "python/packages/fmsave/py.typed": [
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "python/packages/fmsave/readers/__init__.py": [
+      "0f65eae9792e3bc6ef321cc8f0d47ea01b404479f0510cdd4122af216bdae3be"
+    ],
+    "python/packages/fmsave/readers/_common.py": [
+      "151d8eabb5e7040d2dde39298848e474d8e090b5964bb4ff06a4d8033d81cf70"
+    ],
+    "python/packages/fmsave/readers/affiliates.py": [
+      "65e976c109117197452b634fe2c1508b6ec6c278526c9d9dd46bbd7bd25cfc05"
+    ],
+    "python/packages/fmsave/readers/club_table.py": [
+      "277e396f63a7b3c24eec20c65c8dd4d195f8a77de0e2f86b997a0a5cd47350bc"
+    ],
+    "python/packages/fmsave/readers/clubs.py": [
+      "96e8ffab53851d3e4fa68a8fd7aa9f757d57565f3390fd94fe9be59ee8cf8200"
+    ],
+    "python/packages/fmsave/readers/competitions.py": [
+      "0ac4004aed590ed03ae12842522919e48f11d4265c05e6cf9c71b8cd321790c4"
+    ],
+    "python/packages/fmsave/readers/contracts.py": [
+      "231190c0808bc4b9c2332bc6a660cc5dfe1939120bb53fe40d01083cde3c0c91"
+    ],
+    "python/packages/fmsave/readers/facilities.py": [
+      "a30e6e28c1e5072af7c85bc211a0f37d6fe2ca339bba6a2e210f5e58bcfa0037"
+    ],
+    "python/packages/fmsave/readers/finances.py": [
+      "c5c7b86e78c6974682d8055b19d2db8d50ba5fb2dfaa7ca03084c9a4c000c855"
+    ],
+    "python/packages/fmsave/readers/fixtures.py": [
+      "9ec2619d8f43b68aae3a0257cfc4ab3f692b7c143911d9e828bb45ff97150ef8"
+    ],
+    "python/packages/fmsave/readers/fm27_span.py": [
+      "d84662dee588ae1e4691d7d4a7bc2353e9977f8cfb4eca0f989afd75ad52ff68"
+    ],
+    "python/packages/fmsave/readers/injuries.py": [
+      "848e1e305bf8ac971e3f5e2f9686949cdff14b5fe728c8f1c93bc8b2d09771e2"
+    ],
+    "python/packages/fmsave/readers/jobs.py": [
+      "64ceda1da96a4b758a2d85bc41137d8ce55163a8edf126fd21cefe5c27928489"
+    ],
+    "python/packages/fmsave/readers/league_tables.py": [
+      "7067c5b7cae5cdb240d966e451e4e3cc886dbc6012bc5df481ce727f72ed69f4"
+    ],
+    "python/packages/fmsave/readers/managed.py": [
+      "32db2297fd3ed42540ce9610412590cb36ef5dc1db42f65d0b0a3dc35233994e"
+    ],
+    "python/packages/fmsave/readers/match_cache.py": [
+      "eb003ffeb2cce66721b5403d5db2c3843f0b8f96d961addaa2429feeb7aed573"
+    ],
+    "python/packages/fmsave/readers/match_summaries.py": [
+      "ac62f86720b69ffe82a8a90c82fb0ebd7ed7bd6cb7b7905ff07695ad32e143f3"
+    ],
+    "python/packages/fmsave/readers/matches.py": [
+      "f40be6a3eb3d49699655b1da3b4d0130d8b979d8866d06b0b7ead314fddbbac4"
+    ],
+    "python/packages/fmsave/readers/names.py": [
+      "54d22457dbe946a57562ea97c5558f706fbae6e38c55947bfde023dc29bc4b00"
+    ],
+    "python/packages/fmsave/readers/nations.py": [
+      "750828e7f9e83f7a6eda12b38af70ba5646da80d47a53bce0c3a2ca5d553660e"
+    ],
+    "python/packages/fmsave/readers/persons.py": [
+      "51aabd43685226c5672272d4da6c57426fd764db8366c145af03b71a7b0b33a5"
+    ],
+    "python/packages/fmsave/readers/player_scan.py": [
+      "b6276083407889dfa3264a1d02d1091a6376837ef426f019c530f1c99a500751"
+    ],
+    "python/packages/fmsave/readers/players.py": [
+      "1a1b63573a69a2cda2dc9b53efceffafe9377b7916ffd561ba86b456fcfd44b1"
+    ],
+    "python/packages/fmsave/readers/results.py": [
+      "f7e6e8f71cbeb78f672e000ca26df43af3990ae7fcd458674ef1477b09c3d52b"
+    ],
+    "python/packages/fmsave/readers/rules.py": [
+      "ca7e881faf5644886a4fa31d37059f5aeec16cccc67962f1e2882cb3f064d1c4"
+    ],
+    "python/packages/fmsave/readers/season_history.py": [
+      "4d77af24c48d791ef62088490fee8cbc824fbd8661aec1b40be1ad487669f391"
+    ],
+    "python/packages/fmsave/readers/season_stats.py": [
+      "f22ac7d7f5c0d87adc68e79524e0aaa7cac5eb8e9c334a9acd1cd18c00f856cb"
+    ],
+    "python/packages/fmsave/readers/span.py": [
+      "dc2140059f19a5c98bbb4d9305e83455e95da662e8aa1cd1701279ae7ad9e60b"
+    ],
+    "python/packages/fmsave/readers/squad_planner.py": [
+      "43b2a4f4ff10ea884fd3d3eba50abb233218059636d633aef6cc2d5483a275ab"
+    ],
+    "python/packages/fmsave/readers/stadiums.py": [
+      "7a14fd3cb7e644d597c9927b66448ed7f9a509574249bc04b10be07c3af6c2e9"
+    ],
+    "python/packages/fmsave/readers/staff.py": [
+      "50ea571ecd764da1ec633ed570c53a3e8d72ab962601bdacbf44848f004610fd"
+    ],
+    "python/packages/fmsave/readers/stages.py": [
+      "cabc53c435b395bd7ebf67246f13091d3e859b2ba83be4335bd900669e5dc268"
+    ],
+    "python/packages/fmsave/readers/suspensions.py": [
+      "e50751767a433c6f7ef6467bd45cef03ecf25ad999003115debf7e30b6a7bafa"
+    ],
+    "python/packages/fmsave/readers/tactics.py": [
+      "f19c829dc10803271a71e6c7273042376c4669fc0512ca89e0e9850c6fd56008"
+    ],
+    "python/packages/fmsave/readers/team_match_stats.py": [
+      "7e4d009c4f7588539352991e38d5deb8ecaae2a6878e01b412bf83d7e1261664"
+    ],
+    "python/packages/fmsave/readers/training.py": [
+      "f9a95a1562b96148f8e3692a1e7707dc988da487c40b55052af67ce67fd46766"
+    ],
+    "python/packages/fmsave/scouting.py": [
+      "01b26c403b5a719d7f2cc10ad1d9d69db35eae976bd3f9b9eebc1ea3aa0f01ed"
+    ],
+    "python/packages/fmsave/table.py": [
+      "fe538bc0dd837e966eef874286b9434faf55a184a149c33256a8f29df6fb0ece"
+    ],
+    "python/packages/pillow-13.0.0.dist-info/METADATA": [
+      "140f39cb31ec9b46109828a6286f034a4848621263d6aab38d2f142083dd06c5"
+    ],
+    "python/packages/pillow-13.0.0.dist-info/RECORD": [
+      "e80bf1ec20831a30994d92fa2223d2c9b3952f565fdeb734ab00cee0acaf8a55"
+    ],
+    "python/packages/pillow-13.0.0.dist-info/WHEEL": [
+      "d0b50da07c4bbdca70f5d6ffc745e8cc4e635bbdfefc63803bb7c30c9e17b784"
+    ],
+    "python/packages/pillow-13.0.0.dist-info/licenses/LICENSE": [
+      "988ffe8ab3480b0f4e9a0ab2702bffd73d9fb6b47198043fb3ba101a62fac236"
+    ],
+    "python/packages/pillow-13.0.0.dist-info/sboms/pillow-13.0.0.cdx.json": [
+      "fe1ca6e3a4f73e7018a3805a75a19377453f342d203712f37387ad6ee853fd44"
+    ],
+    "python/packages/pillow-13.0.0.dist-info/top_level.txt": [
+      "ae266aae4fa1c99aa1e5fd59d19c228b774a7f112c07286ef5c53d20e0c5f8d6"
+    ],
+    "python/pyexpat.pyd": [
+      "4095f444c5d0fe9d24c1a46a8630459f8488c5392dc82be9af67f4045ea9c368"
+    ],
+    "python/python.cat": [
+      "5680216e77e9b59bb555284dd4a754706203ad1e7c617dd6dc5f4b4e94ec6c9f"
+    ],
+    "python/python.exe": [
+      "7c2fc2b303a4ee3cc14cc17b47bc6e8bca98c78792edd123b846a560da44b203"
+    ],
+    "python/python3.dll": [
+      "a45d898ba8b796f1883fc2fcd55e4736163dfb7cea825d52e3477f1957dfb45a"
+    ],
+    "python/python313._pth": [
+      "4a9b1f3c87b4266b2693d04a749315f54721bc2977ee8574dde880e73161358e"
+    ],
+    "python/python313.dll": [
+      "26026530507a7389e7892ce130e7c1753b32a2df03ec3721d45ad8c1705d40eb"
+    ],
+    "python/python313.zip": [
+      "58af5bf33dcfdedf72f60b0926fdb619cc2960c9d4200677531d35f626c8ee24"
+    ],
+    "python/pythonw.exe": [
+      "9c1437a2e692e9ec9d8b9eb0fd8a6432f8376510ac81b174437ad6a216c2c84b"
+    ],
+    "python/select.pyd": [
+      "f2b8f6008d9e8697700b73fd645a76d83e096e8214a6e31e644de32f56122f6a"
+    ],
+    "python/sqlite3.dll": [
+      "9044e1dea980cd0514dc2e266e039320e35b00c6326fd2c2d14c6b3301c8518d"
+    ],
+    "python/unicodedata.pyd": [
+      "541f46cf1ab49239b008a563eee6762086c7288f64631cb5cf59451cf22fc70c"
+    ],
+    "python/vcruntime140.dll": [
+      "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7"
+    ],
+    "python/vcruntime140_1.dll": [
+      "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e"
+    ],
+    "python/winsound.pyd": [
+      "be5394496d9ef633dc6d81d95c7816f0b0ffa3e90763af3aa41270fba0c16fe6"
+    ],
+    "requirements-offline.txt": [
+      "0e1eb46c770c84f89ed7589d63b9600cfc7f5fe96350ba8a99b02636cc130d1e"
+    ],
+    "requirements.txt": [
+      "ae3337e5ae362bf1fad83355272ff595b58aae13d7a7ac67617f6f3161fa0c07"
+    ],
+    "run.py": [
+      "97f4bb11abbd52cb4fd412e190377d42701437a683ad432159b78f3fa4964d68"
+    ],
+    "卸载头像工具.exe": [
+      "0466a7a987524779288633ef218c39c4f92777ef11c31d58c03c7b80b60e03d9",
+      "c70f3038b0b6b11d3decf0018b14150c104d4b222af9eba0f3da036859f405c0",
+      "70f1af9af357a9af79436f50c17fff7ff7125fe262935ff4838559d855158cc6"
+    ],
+    "LICENSE": [
+      "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    ],
+    "LICENSING.md": [
+      "deef5f7a6f6915a345d89f3f0d55b955fe4963161da5d4f36721da187d9178fa"
+    ]
+  },
+  "plugins": [
+    "a55c5ea206902f86789aa7c46b0de8dc2ef62851a0ddce82d425d46856e5f105",
+    "71c0a6b1190a8df932e31101da8df619fc9c68bf2b14a217358fa61bf7d8f092",
+    "ac5bf41cb5ab941942a6eb5f4e7128371a2e3ef318a1dabe696b9790baa6b04b",
+    "6e58e49cc27ada2786c0fd8ca838ec73cc593e659fa64ce2c47a9098e4d3459f"
+  ]
+}

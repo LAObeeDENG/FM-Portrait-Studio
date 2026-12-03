@@ -1,0 +1,77 @@
+{
+  "description": "仅用于描述流程和接口演示的虚构球员；不是从 FM 读取的数据，也没有可用于应用头像的真实人物 ID。",
+  "players": [
+    {
+      "example_id": "demo-a",
+      "source": "synthetic",
+      "game_version": null,
+      "save_context": null,
+      "player_id": null,
+      "age": 17,
+      "gender": "male",
+      "nationality": "西班牙",
+      "club": "示例俱乐部 A",
+      "appearance": {
+        "skin_colour": "浅橄榄色",
+        "hair_colour": "深棕色",
+        "hair_length": "短",
+        "hair_style": "直发",
+        "height_cm": 183,
+        "weight_kg": 72,
+        "body_type": "偏轻盈"
+      },
+      "football_profile": {
+        "position": "边锋",
+        "style": "速度与技术型",
+        "attributes": {
+          "pace": 17,
+          "dribbling": 16,
+          "strength": 8,
+          "composure": 12
+        }
+      },
+      "kit_reference": {
+        "primary_colour": "红色",
+        "secondary_colour": "白色",
+        "badge": null
+      },
+      "accepted_portrait": null
+    },
+    {
+      "example_id": "demo-b",
+      "source": "synthetic",
+      "game_version": null,
+      "save_context": null,
+      "player_id": null,
+      "age": 29,
+      "gender": "male",
+      "nationality": "巴西",
+      "club": "示例俱乐部 B",
+      "appearance": {
+        "skin_colour": "深棕色",
+        "hair_colour": "黑色",
+        "hair_length": "短",
+        "hair_style": "卷发",
+        "height_cm": 190,
+        "weight_kg": 88,
+        "body_type": "结实"
+      },
+      "football_profile": {
+        "position": "中后卫",
+        "style": "身体型",
+        "attributes": {
+          "strength": 17,
+          "heading": 16,
+          "bravery": 16,
+          "leadership": 15
+        }
+      },
+      "kit_reference": {
+        "primary_colour": "深蓝色",
+        "secondary_colour": null,
+        "badge": null
+      },
+      "accepted_portrait": null
+    }
+  ]
+}
