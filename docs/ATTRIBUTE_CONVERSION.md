@@ -26,4 +26,4 @@
 
 改用精确存档属性后，第二个样本在游戏内得到侧肩迎球、看向附近接应队友的描述，页面上 28 项区间均包含对应存档值。第一个样本以离线重放核对，36 项页面读数均与存档相符。
 
-运行 `python -X utf8 scripts/explore_portrayal.py` 可查看合成样例。存档读取与画面对照的范围见[离线资料](OFFLINE_DATA.md)。
+运行 `python -X utf8 tools/scripts/explore_portrayal.py` 可查看合成样例。存档读取与画面对照的范围见[离线资料](OFFLINE_DATA.md)。

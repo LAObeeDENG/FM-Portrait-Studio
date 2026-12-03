@@ -1,6 +1,6 @@
 # 游戏内接入
 
-已验证 Windows Steam FM27 **27.1.1.2511875** 和 BepInEx 6 IL2CPP **be.760**。游戏内从当前人物资料页点“生成头像”。安装、使用和卸载见[使用指南](GUIDE.md)。开发者构建原生插件需本机对应版本的 interop 程序集和 .NET SDK，目标为 .NET 6。构建与部署分别运行 `scripts/build_native.ps1`、`scripts/deploy_native_plugin.ps1`；替换已部署 DLL 前须先正常退出 FM。[原生源码与 GPL 来源](../native/Mymod.FM27/README.md)
+已验证 Windows Steam FM27 **27.1.1.2511875** 和 BepInEx 6 IL2CPP **be.760**。游戏内从当前人物资料页点“生成头像”。安装、使用和卸载见[使用指南](GUIDE.md)。开发者构建原生插件需本机对应版本的 interop 程序集和 .NET SDK，目标为 .NET 6。构建与部署分别运行 `tools/scripts/build_native.ps1`、`tools/scripts/deploy_native_plugin.ps1`；替换已部署 DLL 前须先正常退出 FM。[原生源码与 GPL 来源](../src/native/Mymod.FM27/README.md)
 
 ## 从人物页到照片
 
@@ -16,4 +16,4 @@
 
 Python 只在本工具名下的 `graphics/MymodPortraits/<目标ID>/` 写入人物图与单人映射，保存本次涉及的原配置、图片和恢复记录。目标为 `graphics/pictures/person/<目标ID>/portrait`。插件的 `GamePortraits` 重新扫描受影响的资源注册目录，核对扫描代数与目标索引后报告结果。磁盘写入成功和游戏实际刷新成功在后台分别记录。
 
-FM 同版本多个生涯共用 graphics。切换时，后台仅将已核验的本项目人物包移出扫描范围或放回；空目录用于刷新旧索引。找不到所属生涯、已有未知映射或恢复有冲突时停止操作。后台不会接管第三方头像包。调查异常先区分当前视图、生涯、备份记录和 FM 刷新回执。[生涯与目录边界](CAREER_CONTEXT.md) · [原生读写链路](../native/Mymod.FM27/GamePortraits.cs)
+FM 同版本多个生涯共用 graphics。切换时，后台仅将已核验的本项目人物包移出扫描范围或放回；空目录用于刷新旧索引。找不到所属生涯、已有未知映射或恢复有冲突时停止操作。后台不会接管第三方头像包。调查异常先区分当前视图、生涯、备份记录和 FM 刷新回执。[生涯与目录边界](CAREER_CONTEXT.md) · [原生读写链路](../src/native/Mymod.FM27/GamePortraits.cs)

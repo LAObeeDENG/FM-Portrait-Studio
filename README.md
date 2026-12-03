@@ -48,4 +48,4 @@ C# 插件负责游戏内面板和头像刷新，Python 后台负责整理球员�
 
 ## 许可
 
-本项目采用 [GPL-3.0-or-later](LICENSE)。[许可范围与附加许可](LICENSING.md) · [第三方声明与致谢](THIRD_PARTY_NOTICES.md)
+本项目采用 [GPL-3.0-or-later](LICENSE)。[许可范围与附加许可](docs/LICENSING.md) · [第三方声明与致谢](docs/THIRD_PARTY_NOTICES.md)

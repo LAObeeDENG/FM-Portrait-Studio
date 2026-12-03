@@ -52,8 +52,10 @@ class DatabasePromptTests(unittest.TestCase):
             self.assertEqual(item['evidence'], self.reading['evidence'])
         for private in ('test-build', '2026-07-29', 'career.fm'):
             self.assertNotIn(private, result['text'])
-        source_note = self.store.root / 'exports' / result['id'] / 'sources.txt'
-        self.assertIn('2026-07-29', source_note.read_text(encoding='utf-8'))
+        saved = self.store.data['requests'][-1]
+        self.assertEqual(saved['attribute_source']['save_date'], '2026-07-29')
+        for folder in ('exports', 'manual_exports'):
+            self.assertFalse((self.store.root / folder / result['id']).exists())
 
         old_request = deepcopy(self.store.data['requests'][-1])
         fallback = {'attributes': None, 'source': {**self.reading['source'],

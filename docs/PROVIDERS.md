@@ -6,7 +6,7 @@
 
 打开设置、切换模型和准备描述都不会生图。「生成照片」可能消耗账户额度；想再生成一张，请先重新准备描述。已有照片可直接「导入候选」，无需 Key。请勿把 Key 或个人配置文件发给别人。
 
-首次运行会按[空白模板](../examples/providers.example.json)创建 `local/providers.json`，更新时保留已有配置。默认使用魔搭的 `MiniMax/MiniMax-H3-Image`，也可选同一服务下的 `Qwen/Qwen-Image-2.1`。要用 `gpt-image-2.6-flare`，请在 `openai` 项填写 OpenAI 的 Key。
+首次运行会按[空白模板](../tools/examples/providers.example.json)创建 `local/providers.json`，更新时保留已有配置。默认使用魔搭的 `MiniMax/MiniMax-H3-Image`，也可选同一服务下的 `Qwen/Qwen-Image-2.1`。要用 `gpt-image-2.6-flare`，请在 `openai` 项填写 OpenAI 的 Key。
 
 ## 添加服务商或模型
 

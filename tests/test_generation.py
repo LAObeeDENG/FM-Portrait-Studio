@@ -11,7 +11,7 @@ from mymod.store import Store
 from PIL import Image
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1] / 'tools'
 
 
 def encode(image, image_format, **options):

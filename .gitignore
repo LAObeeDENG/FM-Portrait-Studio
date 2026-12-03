@@ -3,8 +3,8 @@
 .vendor/
 local/
 .pytest_cache/
-native/**/bin/
-native/**/obj/
+src/native/**/bin/
+src/native/**/obj/
 __pycache__/
 *.pyc
 node_modules/
@@ -61,16 +61,16 @@ connection.json
 /docs/PROGRESS.md
 /docs/HISTORY.md
 /docs/FILE_LAYOUT.md
-/scripts/compare_portrayal.py
-/scripts/verify_portrayal_fragments.py
+/tools/scripts/compare_portrayal.py
+/tools/scripts/verify_portrayal_fragments.py
 
 # Superseded standalone repair kit and unpacked test installer fixture
-/native/Mymod.Installer/Hotfix.cs
-/native/Mymod.Installer/HOTFIX.md
-/native/Mymod.Installer.Tests/HotfixTests.cs
-/native/Mymod.Installer/UninstallTests.cs
-/scripts/package_native_hotfix.py
+/src/native/Mymod.Installer/Hotfix.cs
+/src/native/Mymod.Installer/HOTFIX.md
+/src/native/Mymod.Installer.Tests/HotfixTests.cs
+/src/native/Mymod.Installer/UninstallTests.cs
+/tools/scripts/package_native_hotfix.py
 
 # Separate local startup plugin, outside the portrait release
-/native/Mymod.FM27.StartupSkip/
-/scripts/build_startup_skip.ps1
+/src/native/Mymod.FM27.StartupSkip/
+/tools/scripts/build_startup_skip.ps1

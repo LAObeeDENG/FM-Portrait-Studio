@@ -13,13 +13,13 @@ FM27 27.1.1.2511875 的男性新生人头像注册了 **10 款胡须资源**，�
 
 `NewgenPlayer_Male_Portrait` 的 Initial 和 Update1 均指向 `PlayerPortraitRenderMale_HairRegistry`（pathID `-3143937297606347359`）。胡须取该表的 `m_facialHairs`。脚本从每项完整 GUID 打开预制体，记录 LOD1 渲染器实际引用的网格、材质和 `_BaseMap` 纹理。比赛模型另有自己的注册表。本机两表的十组序号、名称、长度和 GUID 相同。
 
-在项目根目录运行 `python -B scripts/review_beard_models.py --game-dir "<FM27 游戏目录>"` 可重建三视图。实体毛束按其网格、UV 和材质透明度绘制。胡茬层的纹理 alpha 恒为 255，图中显示蓝通道反相后的空间分布，可核对上唇、下巴、颊部和下颌的覆盖范围。该灰度诊断图省略了 FM 的皮肤着色、其他材质通道与灯光，实际颜色仍取当次人物记录。
+在项目根目录运行 `python -B tools/scripts/review_beard_models.py --game-dir "<FM27 游戏目录>"` 可重建三视图。实体毛束按其网格、UV 和材质透明度绘制。胡茬层的纹理 alpha 恒为 255，图中显示蓝通道反相后的空间分布，可核对上唇、下巴、颊部和下颌的覆盖范围。该灰度诊断图省略了 FM 的皮肤着色、其他材质通道与灯光，实际颜色仍取当次人物记录。
 
 ## 运行时绑定
 
-在 `NewgenPortraitRenderer.OnDressed` 中读取控制器实际选择的 `FacialHairIndex`。核实当前渲染数据源和控制器持有同一注册表，并确认 `FacialHairItem.Length` 等于此次肖像请求的 `NewgenAppearance.FacialHairStyle`。读取头发和胡须各自的索引，两项共享既有的缓存条目、完成回调和显示纹理核对。[原生读取](../native/Mymod.FM27/HairModelReader.cs)
+在 `NewgenPortraitRenderer.OnDressed` 中读取控制器实际选择的 `FacialHairIndex`。核实当前渲染数据源和控制器持有同一注册表，并确认 `FacialHairItem.Length` 等于此次肖像请求的 `NewgenAppearance.FacialHairStyle`。读取头发和胡须各自的索引，两项共享既有的缓存条目、完成回调和显示纹理核对。[原生读取](../src/native/Mymod.FM27/HairModelReader.cs)
 
-球员页的 `newgen_<ID>`、人物缓存 ID 和画面纹理通过核对后，原生提交 `appearance.facial_hair_style=null`，并在字段来源中记录资源名、GUID、注册表、版本、索引和绑定证据。后台按已核实的资源解释中文造型，两种照片共用词表。未取得可靠型号时仍可使用独立读取的 `facial_hair` 和 `facial_hair_colour`。无胡须时只表达一次。[胡须中文词表](../mymod/beard_models.py)
+球员页的 `newgen_<ID>`、人物缓存 ID 和画面纹理通过核对后，原生提交 `appearance.facial_hair_style=null`，并在字段来源中记录资源名、GUID、注册表、版本、索引和绑定证据。后台按已核实的资源解释中文造型，两种照片共用词表。未取得可靠型号时仍可使用独立读取的 `facial_hair` 和 `facial_hair_colour`。无胡须时只表达一次。[胡须中文词表](../src/mymod/beard_models.py)
 
 ## 实机验证
 

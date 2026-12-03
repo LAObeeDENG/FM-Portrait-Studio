@@ -1,6 +1,6 @@
 # FM27 原头像发型对照
 
-本机 FM27 27.1.1.2511875 的男性新生人头像注册表有 **32 款**。独立核对了 31 个有发预制体的网格、材质和五视图，并确认了 1 个光头空预制体。 `hair-model-v2` 的 32 组资源名称、完整 GUID 与注册表逐项相等。定妆照和赛场照共用[中文词表](../mymod/hair_models.py)。
+本机 FM27 27.1.1.2511875 的男性新生人头像注册表有 **32 款**。独立核对了 31 个有发预制体的网格、材质和五视图，并确认了 1 个光头空预制体。 `hair-model-v2` 的 32 组资源名称、完整 GUID 与注册表逐项相等。定妆照和赛场照共用[中文词表](../src/mymod/hair_models.py)。
 
 | 头像发型 | 实际注册的资源 | 已核实 / 总数 |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 游戏的 `NewgenPlayer_Male_Portrait` 路由到 `AppearanceDataSourcesAssets_PlayerPortraitRenderMale`。Initial 与 Update1 均引用 `PlayerPortraitRenderMale_HairRegistry`，pathID 为 `-3143937297606347359`。实际比赛渲染有独立的 `NewgenPlayerMale_HairRegistry`。其中 Short_02、Long_08、Long_09、Long_10、Long_11 的场上 GUID 各指向另一个预制体，这五个场上变体均排除在头像词表外。其他游戏版本、女性头像和新出现的 GUID 尚待另行核对。
 
-开发时在项目根目录运行 `python scripts/review_hair_models.py --game-dir "<FM27 游戏目录>"` 即可重建完整清单与五视图。脚本从注册表打开 GUID 对应的预制体，沿渲染器解析网格与材质的纹理，以固定比例呈现正面、斜前、侧面、背面和顶部。Short_02 使用能解析其卷发材质纹理的 LOD1，另外 30 个有发预制体使用 LOD2。光头按注册项、预制体名称与空网格确认。灰度视图只供判断外形和发束走向，最终发色取当次人物记录。[复核脚本](../scripts/review_hair_models.py)
+开发时在项目根目录运行 `python tools/scripts/review_hair_models.py --game-dir "<FM27 游戏目录>"` 即可重建完整清单与五视图。脚本从注册表打开 GUID 对应的预制体，沿渲染器解析网格与材质的纹理，以固定比例呈现正面、斜前、侧面、背面和顶部。Short_02 使用能解析其卷发材质纹理的 LOD1，另外 30 个有发预制体使用 LOD2。光头按注册项、预制体名称与空网格确认。灰度视图只供判断外形和发束走向，最终发色取当次人物记录。[复核脚本](../tools/scripts/review_hair_models.py)
 
 ## 人物绑定与来源
 

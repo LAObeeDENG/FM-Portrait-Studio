@@ -1,6 +1,6 @@
 # 本机接口与数据约定
 
-原生插件通过只监听 `127.0.0.1` 的辅助服务通信。POST 正文为 JSON 对象，最大 23 MiB。图片字段使用 Base64，源文件上限 16 MiB，仅支持单帧 PNG、JPEG、WebP，每边最多 8192 像素、总计最多 2400 万像素。错误响应带 `error`。所有路由和人物校验以[HTTP 服务](../mymod/server.py)及[原生桥](../mymod/native_bridge.py)为准。
+原生插件通过只监听 `127.0.0.1` 的辅助服务通信。POST 正文为 JSON 对象，最大 23 MiB。图片字段使用 Base64，源文件上限 16 MiB，仅支持单帧 PNG、JPEG、WebP，每边最多 8192 像素、总计最多 2400 万像素。错误响应带 `error`。所有路由和人物校验以[HTTP 服务](../src/mymod/server.py)及[原生桥](../src/mymod/native_bridge.py)为准。
 
 ## 生涯与当前人物
 
@@ -38,11 +38,11 @@
 - GET `/api/health` 标识服务、进程、所属游戏进程、根目录和运行模式。GET `/api/providers` 返回可展示的模型目录与配置状态。私有连接、密钥和环境变量名均留在本机。[服务配置](PROVIDERS.md) · [图像适配协议](API_PROTOCOLS.md)
 - `/api/providers` 与 `context.generation_catalog` 同源。模型 `capabilities` 是配置声明；`verified_capabilities` 是同服务ID/模型ID/协议/地址的成功回执汇总：无证据为 `{}`，文字成功为 `text_to_image: true`，带图成功列出 `reference_image_counts: [1, 2]`。数组是实际完成过的附件张数，不是支持上限，也不证明参考效果。只统计完成并得到可用候选的任务，不统计仅提交、远端完成但下载无效、失败或状态不明。
 - GET `/images/<id>.png`、`/kit-images/<id>.png`、`/original-portraits/<id>.png` 分别返回预览、球衣和原 3D 图。路由只接受 32 位小写十六进制编号。
-- `run.py --dev` 额外开放网页、GET `/api/state`、GET `/api/environment` 与开发 POST。`/api/select` 选择辅助页的人物，`/api/players`、`/api/players/update` 管理人工人物；`/api/players/supplement` 给真实人物补充有来源的资料，不能改身份或伪造游戏读取证据。
+- `python src/run.py --dev` 额外开放网页、GET `/api/state`、GET `/api/environment` 与开发 POST。`/api/select` 选择辅助页的人物，`/api/players`、`/api/players/update` 管理人工人物；`/api/players/supplement` 给真实人物补充有来源的资料，不能改身份或伪造游戏读取证据。
 - `/api/team-kit` 管理同队球衣，`/api/prompt` 准备请求，`/api/import` 导回当前请求的图片，`/api/accept` 只确认项目认可图。`/api/players/export-brief` 导出双样式资料包。写入游戏头像仍须原生人物上下文。
 
 ## 双样式资料包
 
-开发时可从 `GET /api/state` 核对生涯、球员 ID 和 `player_key`，再运行 `python scripts/export_player_brief.py "<player_key>"`。脚本通过 `POST /api/players/export-brief` 输出到 `local/player_briefs/<player_key>/`。用 `--port` 指定端口。离线使用 `--data-dir local` 前先退出后台，`--destination` 须为新目录。`--draft` 只导出待核实的草稿。
+开发时可从 `GET /api/state` 核对生涯、球员 ID 和 `player_key`，再运行 `python tools/scripts/export_player_brief.py "<player_key>"`。脚本通过 `POST /api/players/export-brief` 输出到 `src/local/player_briefs/<player_key>/`。用 `--port` 指定端口。离线使用 `--data-dir src/local` 前先退出后台，`--destination` 须为新目录。`--draft` 只导出待核实的草稿。
 
-`studio.txt` 和 `match.txt` 各有独立请求，按 `attachments.md` 附图并通过包内 README 导回。要沿用新定妆照的长相，先认可这张照片，再准备赛场请求。人物资料和来源保存在 `profile.json`、`sources.md` 和 `requests.json`。[导出脚本](../scripts/export_player_brief.py)
+`studio.txt` 和 `match.txt` 各有独立请求，按 `attachments.md` 附图并通过包内 README 导回。要沿用新定妆照的长相，先认可这张照片，再准备赛场请求。人物资料和来源保存在 `profile.json`、`sources.md` 和 `requests.json`。[导出脚本](../tools/scripts/export_player_brief.py)

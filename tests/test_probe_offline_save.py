@@ -32,7 +32,7 @@ class ProbeOfflineSaveTests(unittest.TestCase):
         self.assertEqual(selected_coverage['target_moments'], {3: 'composed'})
 
     def test_rejects_output_outside_offline_directory_before_reading_a_save(self):
-        script = Path(__file__).resolve().parents[1] / 'scripts/probe_offline_save.py'
+        script = Path(__file__).resolve().parents[1] / 'tools' / 'scripts/probe_offline_save.py'
         with TemporaryDirectory() as folder:
             output = Path(folder) / 'state.json'
             output.write_bytes(b'previous result')

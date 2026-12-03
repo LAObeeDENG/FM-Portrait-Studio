@@ -10,7 +10,7 @@ from mymod.providers import (ProviderConfig, generate_candidate_bytes, load_prov
                              public_provider_catalog, resolve_connection, select_model)
 
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "providers.example.json"
+EXAMPLE = Path(__file__).resolve().parents[1] / 'tools' / "examples" / "providers.example.json"
 
 
 def legacy_config():

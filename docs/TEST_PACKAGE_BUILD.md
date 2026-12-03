@@ -2,7 +2,7 @@
 
 玩家直接使用安装窗口，不需要编译。本文件在仓库中为 `docs/TEST_PACKAGE_BUILD.md`，随包提供的副本为 `source/BUILD.md`。
 
-项目自有代码和文档采用 GPL-3.0-or-later。当前打包脚本把根 `LICENSE`、`LICENSING.md` 同时放入 `source/` 和后台运行目录；原生及第三方原有许可继续保留。
+项目自有代码和文档采用 GPL-3.0-or-later。当前打包脚本把仓库中的 `LICENSE`、`docs/LICENSING.md` 同时放入 `source/` 和后台运行目录；原生及第三方原有许可继续保留。
 
 ## 从源码仓库制作完整包
 
@@ -12,15 +12,15 @@
 
    ```powershell
    $env:FM_GAME_DIR = 'E:\SteamLibrary\steamapps\common\Football Manager 27'
-   .\scripts\build_native.ps1
+   .\tools\scripts\build_native.ps1
    ```
 
-2. 首次运行 `python -B scripts/prepare_portable_runtime.py`，按固定来源下载并校验便携 Python 和依赖。已准备好 `local/tools/portable-python-3.13.17/python/` 时跳过这一步。
+2. 首次运行 `python -B tools/scripts/prepare_portable_runtime.py`，按固定来源下载并校验便携 Python 和依赖。已准备好 `local/tools/portable-python-3.13.17/python/` 时跳过这一步。
 3. 按 `docs/dependencies/bepinex/README.md` 下载官方 be.760 Windows x64 归档，原样保存为 `local/tools/BepInEx-be760.zip`。按同目录 `SOURCES.sha256.txt` 的第三列下载各文件，以第二列为相对路径存入 `local/toolstage/bepinex-760-legal/`，保留 `notices/` 和 `source/` 目录。已有完整 0.7.0 包时，也可直接复制包内的 `payload/host.zip` 到上述归档位置，并从 `licenses/bepinex/` 复制这两个目录。打包时会核对宿主归档及清单中每个文件的 SHA-256。
-4. 确认前面各步成功后执行打包。下面示例使用单独的输出目录，避免覆盖现有交付包。成功后脚本还会更新仓库内的 `native/Mymod.Installer/KnownFiles.json`，提交前请核对新增的程序摘要。
+4. 确认前面各步成功后执行打包。下面示例使用单独的输出目录，避免覆盖现有交付包。成功后脚本还会更新仓库内的 `src/native/Mymod.Installer/KnownFiles.json`，提交前请核对新增的程序摘要。
 
    ```powershell
-   python -B scripts/package_test_release.py --game-dir "$env:FM_GAME_DIR" --output-dir local/build-review
+   python -B tools/scripts/package_test_release.py --game-dir "$env:FM_GAME_DIR" --output-dir local/build-review
    ```
 
 ## 从解压包重编译各组件

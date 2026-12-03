@@ -9,7 +9,7 @@ from mymod.portrayal import derive_portrayal
 class PortrayalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(__file__).resolve().parents[1] / "examples" / "portrayal_cases.json"
+        path = Path(__file__).resolve().parents[1] / 'tools' / "examples" / "portrayal_cases.json"
         fixture = json.loads(path.read_text(encoding="utf-8"))
         cls.players = {case["id"]: {**fixture["player"], "football_profile": case["football_profile"]}
                        for case in fixture["cases"]}
