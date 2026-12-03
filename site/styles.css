@@ -97,9 +97,11 @@ h1 em { color: var(--purple); font-style: normal; }
 .section-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 48px; margin-bottom: 32px; }
 .section-intro > p { color: var(--muted); max-width: 460px; font-size: 16px; padding-top: 3px; }
 .feature-main { display: grid; grid-template-columns: 1.9fr 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.profile-shot { height: 100%; background: var(--surface); }
+.profile-figure { position: relative; min-width: 0; aspect-ratio: 2.1; width: 100%; align-self: stretch; }
+.profile-figure .profile-shot { position: absolute; inset: 0; background: var(--surface); }
 .profile-shot:focus-visible { outline-offset: -4px; }
-.profile-shot img { height: 100%; width: 100%; object-fit: cover; object-position: left center; }
+/* Keep the player and the open Actions menu together. The lightbox shows the full screen. */
+.profile-shot img { width: 198%; max-width: none; transform: translateY(-9%); }
 .photo-styles { padding: 30px; background: var(--surface); display: flex; flex-direction: column; justify-content: center; gap: 26px; }
 .photo-styles h3 { font-size: 22px; color: #ddd1f6; margin-bottom: 10px; }
 .photo-styles p, .feature-notes p, .workflow p { color: var(--muted); }
@@ -285,6 +287,9 @@ html.reveal-ready [data-reveal]:not(.is-visible):not(:focus-within) { opacity: 0
   .photo-styles p { font-size: 15px; }
   .feature-notes { grid-template-columns: 1fr; gap: 28px; }
   .section-intro > p br { display: none; }
+  .profile-figure { aspect-ratio: 1.8; }
+  .profile-shot img { width: 214%; }
+  .profile-shot .zoom-icon { top: auto; bottom: 10px; right: 10px; }
   .panel-shot { aspect-ratio: 1.08; }
   .panel-shot img { height: 100%; width: 100%; object-fit: cover; object-position: center; }
   .workflow { grid-template-columns: 1fr; gap: 24px; }

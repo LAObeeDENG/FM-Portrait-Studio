@@ -26,7 +26,9 @@ FM Portrait Studio · FM27 随机人头像生成工具
 
 也可以点「准备描述」，复制文字或导出参考图，在其他工具里做好照片再导入。准备描述、导入和采用都无需在影像室配置 API Key。
 
-![0.7.0 游戏内面板，随机人康纳·科利尔的候选区显示已采用的定妆照](site/assets/game-panel-070.jpg)
+![随机人康纳·科利尔的球员资料页，操作菜单第一项为生成头像](site/assets/game-menu-071.jpg)
+
+[头像面板](site/assets/game-panel-071.jpg) · [生成设置](site/assets/game-settings-071.jpg)
 
 ## 更新与卸载
 
