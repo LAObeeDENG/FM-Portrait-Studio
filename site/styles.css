@@ -104,7 +104,7 @@ h1 em { color: var(--purple); font-style: normal; }
 .profile-shot img { width: 198%; max-width: none; transform: translateY(-9%); }
 .photo-styles { padding: 30px; background: var(--surface); display: flex; flex-direction: column; justify-content: center; gap: 26px; }
 .photo-styles h3 { font-size: 22px; color: #ddd1f6; margin-bottom: 10px; }
-.photo-styles p, .feature-notes p, .workflow p { color: var(--muted); }
+.photo-styles p, .feature-notes p { color: var(--muted); }
 .feature-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; margin-top: 32px; }
 .feature-notes > div { padding-top: 22px; border-top: 1px solid var(--line); }
 .feature-notes h3 { margin-bottom: 12px; }
@@ -138,14 +138,17 @@ h1 em { color: var(--purple); font-style: normal; }
 .gallery-shot { border-radius: 8px; background: var(--surface); }
 .gallery-shot img { width: 100%; aspect-ratio: 1; object-fit: cover; }
 .shoots-grid figcaption { margin-top: 12px; color: var(--muted); font-size: 14px; }
-.guide .section-intro { margin-bottom: 32px; }
-.panel-figure { position: relative; }
-.panel-shot { border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 20px 65px #0003; }
-.panel-shot img { width: 100%; }
-.panel-figure figcaption { text-align: right; font-size: 13px; color: var(--muted); margin-top: 10px; }
-.workflow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 42px; }
-.workflow > div { border-top: 1px solid #60517a; padding-top: 22px; }
-.workflow h3 { font-size: 22px; margin-bottom: 12px; }
+/* Native screenshots stay intact. Frame the menu and panel at their actual bounds. */
+.guide { display: grid; grid-template-columns: 0.7fr 1fr; gap: clamp(36px, 6vw, 92px); align-items: center; }
+.guide-copy p { color: var(--muted); margin-top: 12px; }
+.menu-shot, .panel-shot { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.menu-shot { aspect-ratio: 500 / 312; margin: 24px 0 30px; }
+.panel-shot { aspect-ratio: 1180 / 1116; box-shadow: 0 20px 65px #0003; }
+.menu-shot img, .panel-shot img { position: absolute; max-width: none; height: auto; }
+.menu-shot img { width: 512%; left: -160%; top: -68%; }
+.panel-shot img { width: 216.949%; left: -58.475%; top: -14.516%; }
+.guide-step { border-top: 1px solid var(--line); padding-top: 24px; }
+.guide-step h3 { color: #ddd1f6; }
 
 .install-section { padding-block: 76px; background: #201a2d; border-block: 1px solid #b79bdd20; position: relative; }
 .install-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 100px; align-items: center; }
@@ -253,19 +256,21 @@ html.reveal-ready [data-reveal]:not(.is-visible):not(:focus-within) { opacity: 0
   .section-intro { display: block; margin-bottom: 30px; }
   .section-intro > p { margin-top: 22px; }
   .feature-main { grid-template-columns: 1fr; }
+  .guide { grid-template-columns: 1fr; gap: 24px; }
+  .menu-shot { max-width: 440px; margin-block: 20px 24px; }
+  .guide-step { padding-top: 20px; }
+  .guide-step h3 { font-size: 20px; }
   .photo-styles { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
   .photo-styles h3 { font-size: 20px; }
   .feature-notes { gap: 30px; margin-top: 32px; }
-  .feature-notes h3, .workflow h3 { font-size: 20px; }
+  .feature-notes h3 { font-size: 20px; }
   .comparison-section { padding-block: 64px; }
   .comparison-layout { grid-template-columns: 1fr; gap: 28px; }
   .comparison-copy > p { max-width: 480px; }
   .comparison { max-width: 600px; margin-inline: auto; }
   .comparison-copy > p { font-size: 16px; }
   .comparison-copy .comparison-person { margin-top: 28px; font-size: 16px; }
-  .workflow { gap: 24px; margin-top: 28px; }
   .shoots-grid { gap: 30px; }
-  .workflow p { font-size: 15px; }
   .install-section { padding-block: 64px; }
   .install-grid { gap: 36px; }
   .installation { padding-left: 24px; }
@@ -290,16 +295,10 @@ html.reveal-ready [data-reveal]:not(.is-visible):not(:focus-within) { opacity: 0
   .profile-figure { aspect-ratio: 1.8; }
   .profile-shot img { width: 214%; }
   .profile-shot .zoom-icon { top: auto; bottom: 10px; right: 10px; }
-  .panel-shot { aspect-ratio: 1.08; }
-  .panel-shot img { height: 100%; width: 100%; object-fit: cover; object-position: center; }
-  .workflow { grid-template-columns: 1fr; gap: 24px; }
   .shoots-grid { grid-template-columns: 1fr; gap: 36px; }
   .photo-duo { gap: 14px; }
   .single-series { max-width: 320px; width: 82%; }
   .series-title { margin-bottom: 14px; }
-  .workflow > div { padding-top: 18px; }
-  .workflow h3 { margin-bottom: 8px; }
-  .workflow p { font-size: 16px; }
   .install-grid { grid-template-columns: 1fr; gap: 44px; }
   .installation { padding: 30px 0 0; border-left: 0; border-top: 1px solid #45374f; }
   .installation > p { font-size: 15px; }
