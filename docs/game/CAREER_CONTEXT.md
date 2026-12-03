@@ -34,7 +34,7 @@
 
 `local/careers.json` 保存生涯关联与最近一次读取依据。旧版存档标签只在人物见证吻合后自动关联。原有 `player_key`、球队球衣、请求、候选、采用与备份继续沿用原记录。
 
-新观察到的随机人须有当前 `newgen_<ID>` 资源证据及游戏读取的生日，才能成为见证。生涯识别的离线解析只核对这些人物的生日。存档属性由独立流程读取，来源记录保留解析器 fmsave 0.14.9 的 `known_build=false` 标志。[存档属性与限制](OFFLINE_DATA.md)
+新观察到的随机人须有当前 `newgen_<ID>` 资源证据及游戏读取的生日，才能成为见证。生涯识别的离线解析只核对这些人物的生日。存档属性由独立流程读取，来源记录保留解析器 fmsave 0.14.9 的 `known_build=false` 标志。[存档属性与限制](ATTRIBUTES.md#读取存档)
 
 原生旧Identity.SaveContext及native-settings中的旧save_context不再决定当前生涯。native-settings只配置本机头像目录和启用状态。
 

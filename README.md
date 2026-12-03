@@ -44,8 +44,8 @@ FM Portrait Studio · FM27 随机人头像生成工具
 
 C# 插件负责游戏内面板和头像刷新，Python 后台负责整理球员资料、生成描述、调用图片服务和管理候选照片。
 
-[开发说明](docs/DEVELOPMENT.md) · [打包说明](docs/TEST_PACKAGE_BUILD.md)
+[开发说明](docs/development/README.md) · [游戏接入](docs/game/README.md) · [打包说明](docs/development/BUILD.md)
 
 ## 许可
 
-本项目采用 [GPL-3.0-or-later](LICENSE)。[许可范围与附加许可](docs/LICENSING.md) · [第三方声明与致谢](docs/THIRD_PARTY_NOTICES.md)
+本项目采用 [GPL-3.0-or-later](LICENSE)。[许可范围与附加许可](docs/legal/LICENSING.md) · [第三方声明与致谢](docs/legal/THIRD_PARTY_NOTICES.md)

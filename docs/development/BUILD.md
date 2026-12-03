@@ -1,14 +1,14 @@
-# 测试包源码与重编译
+# 安装包构建与重编译
 
-玩家直接使用安装窗口，不需要编译。本文件在仓库中为 `docs/TEST_PACKAGE_BUILD.md`，随包提供的副本为 `source/BUILD.md`。
+玩家直接使用安装窗口，不需要编译。本文件在仓库中为 `docs/development/BUILD.md`，随包提供的副本为 `source/BUILD.md`。
 
-项目自有代码和文档采用 GPL-3.0-or-later。当前打包脚本把仓库中的 `LICENSE`、`docs/LICENSING.md` 同时放入 `source/` 和后台运行目录；原生及第三方原有许可继续保留。
+项目自有代码和文档采用 GPL-3.0-or-later。当前打包脚本把仓库中的 `LICENSE`、`docs/legal/LICENSING.md` 同时放入 `source/` 和后台运行目录；原生及第三方原有许可继续保留。
 
 ## 从源码仓库制作完整包
 
 本节在 Windows 上的完整仓库根目录操作。准备 Python 3.13、.NET SDK（已用 .NET 10 构建）、Windows .NET Framework 4.x 编译器和已生成 BepInEx 接口的 FM27 本地安装。打包脚本优先使用 `local/tools/dotnet/dotnet.exe`，找不到时从 PATH 查找 `dotnet`。
 
-1. 先按 `docs/DEVELOPMENT.md` 运行一次原生构建。首次构建可能需要联网获取 .NET 6 引用包并填充 `local/tools/nuget/`。正式打包使用同一缓存，关闭在线 NuGet 源。此处无需运行部署脚本。
+1. 先按 `docs/development/README.md` 运行一次原生构建。首次构建可能需要联网获取 .NET 6 引用包并填充 `local/tools/nuget/`。正式打包使用同一缓存，关闭在线 NuGet 源。此处无需运行部署脚本。
 
    ```powershell
    $env:FM_GAME_DIR = 'E:\SteamLibrary\steamapps\common\Football Manager 27'
@@ -16,7 +16,7 @@
    ```
 
 2. 首次运行 `python -B tools/scripts/prepare_portable_runtime.py`，按固定来源下载并校验便携 Python 和依赖。已准备好 `local/tools/portable-python-3.13.17/python/` 时跳过这一步。
-3. 按 `docs/dependencies/bepinex/README.md` 下载官方 be.760 Windows x64 归档，原样保存为 `local/tools/BepInEx-be760.zip`。按同目录 `SOURCES.sha256.txt` 的第三列下载各文件，以第二列为相对路径存入 `local/toolstage/bepinex-760-legal/`，保留 `notices/` 和 `source/` 目录。已有完整 0.7.0 包时，也可直接复制包内的 `payload/host.zip` 到上述归档位置，并从 `licenses/bepinex/` 复制这两个目录。打包时会核对宿主归档及清单中每个文件的 SHA-256。
+3. 按 `docs/legal/bepinex/README.md` 下载官方 be.760 Windows x64 归档，原样保存为 `local/tools/BepInEx-be760.zip`。按同目录 `SOURCES.sha256.txt` 的第三列下载各文件，以第二列为相对路径存入 `local/toolstage/bepinex-760-legal/`，保留 `notices/` 和 `source/` 目录。已有完整 0.7.0 包时，也可直接复制包内的 `payload/host.zip` 到上述归档位置，并从 `licenses/bepinex/` 复制这两个目录。打包时会核对宿主归档及清单中每个文件的 SHA-256。
 4. 确认前面各步成功后执行打包。下面示例使用单独的输出目录，避免覆盖现有交付包。成功后脚本还会更新仓库内的 `src/native/Mymod.Installer/KnownFiles.json`，提交前请核对新增的程序摘要。
 
    ```powershell

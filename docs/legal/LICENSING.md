@@ -2,7 +2,7 @@
 
 FM 球员影像室的项目自有源代码、构建与维护脚本、网页代码、原创 SVG 标志及文档，除另有说明外，采用 **GNU General Public License v3.0 or later（GPL-3.0-or-later）**。可以选择遵守 GNU GPL 第 3 版或自由软件基金会发布的后续版本。
 
-许可全文见 [LICENSE](../LICENSE)。文件中原有的作者、版权和来源声明继续保留。
+许可全文见 [LICENSE](../../LICENSE)。文件中原有的作者、版权和来源声明继续保留。
 
 ## 与游戏组合的附加许可
 

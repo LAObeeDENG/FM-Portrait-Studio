@@ -22,8 +22,13 @@ PORTABLE = ROOT / 'local/tools/portable-python-3.13.17/python'
 HOST_ARCHIVE = ROOT / 'local/tools/BepInEx-be760.zip'
 HOST_SHA256 = '9753b825578a3c3a31cc10067cd45a44a7bf56d3c34c4679e24d6adfd0fba8ea'
 HOST_LEGAL = ROOT / 'local/toolstage/bepinex-760-legal'
-HOST_DOCS = ROOT / 'docs/dependencies/bepinex'
-PACKAGE_DOCS = ('DEVELOPMENT.md', 'PROVIDERS.md', 'CAREER_CONTEXT.md', 'CONTRACTS.md')
+HOST_DOCS = ROOT / 'docs/legal/bepinex'
+PACKAGE_DOCS = {
+    'DEVELOPMENT.md': 'development/README.md',
+    'PROVIDERS.md': 'PROVIDERS.md',
+    'CAREER_CONTEXT.md': 'game/CAREER_CONTEXT.md',
+    'CONTRACTS.md': 'development/CONTRACTS.md',
+}
 # The product accepts PNG/JPEG/WebP and does not render text into images.
 UNUSED_IMAGE_EXTENSIONS = frozenset({
     'packages/PIL/_avif.cp313-win_amd64.pyd',
@@ -73,7 +78,7 @@ def package(game_dir, output_dir, prototype=False):
     files = {'Install.ps1': SCRIPTS / 'install_test_release.ps1',
              'Update.ps1': SCRIPTS / 'update_test_release.ps1', 'README.md': ROOT / 'docs/GUIDE.md',
              'source/LICENSE': ROOT / 'LICENSE', 'runtime/LICENSE': ROOT / 'LICENSE',
-             'source/BUILD.md': ROOT / 'docs/TEST_PACKAGE_BUILD.md',
+             'source/BUILD.md': ROOT / 'docs/development/BUILD.md',
              'runtime/run.py': SRC / 'run.py', 'runtime/requirements.txt': SRC / 'requirements.txt',
              'runtime/requirements-offline.txt': SRC / 'requirements-offline.txt'}
     for name in ('providers.example.json', 'player_examples.json'):
@@ -88,8 +93,8 @@ def package(game_dir, output_dir, prototype=False):
             if relative not in UNUSED_IMAGE_EXTENSIONS:
                 files['runtime/python/' + relative] = path
     files.update(host_legal_files())
-    for name in PACKAGE_DOCS:
-        files['source/docs/' + name] = ROOT / 'docs' / name
+    for name, source in PACKAGE_DOCS.items():
+        files['source/docs/' + name] = ROOT / 'docs' / source
     for name in ('COPYING', 'README.md', 'RECOVERY.md'):
         files['source/native/Mymod.Installer/' + name] = INSTALLER / name
     files['source/scripts/package_test_release.py'] = Path(__file__)
@@ -112,10 +117,16 @@ def package(game_dir, output_dir, prototype=False):
         # The archive keeps its original layout for existing installers.
         for name in ('LICENSING.md', 'THIRD_PARTY_NOTICES.md'):
             doc = work / name
-            text = (ROOT / 'docs' / name).read_text('utf-8')
-            doc.write_text(text.replace('(../LICENSE)', '(LICENSE)').replace('(../src/native/', '(native/'), 'utf-8')
+            text = (ROOT / 'docs/legal' / name).read_text('utf-8')
+            doc.write_text(text.replace('(../../LICENSE)', '(LICENSE)').replace('(../../src/native/', '(native/'), 'utf-8')
             files['source/' + name] = doc
         files['runtime/LICENSING.md'] = work / 'LICENSING.md'
+        readme = 'source/native/Mymod.FM27/README.md'
+        text = files[readme].read_text('utf-8')
+        for name, source in PACKAGE_DOCS.items():
+            text = text.replace('../../../docs/' + source, '../../docs/' + name)
+        files[readme] = work / 'native-readme.md'
+        files[readme].write_text(text, 'utf-8')
         build = work / 'build'
         build.mkdir()
         with HOST_ARCHIVE.open('rb') as stream:

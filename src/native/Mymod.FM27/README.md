@@ -1,12 +1,12 @@
 # FM27 native portrait panel
 
-The plugin targets .NET 6. The tested host is BepInEx be.760 on Windows Steam FM27 27.1.1. Before building, prepare the SDK and generate the local game's BepInEx interop assemblies as described in the [development setup](../../../docs/DEVELOPMENT.md).
+The plugin targets .NET 6. The tested host is BepInEx be.760 on Windows Steam FM27 27.1.1. Before building, prepare the SDK and generate the local game's BepInEx interop assemblies as described in the [development setup](../../../docs/development/README.md).
 
 Choose `操作 → 生成头像` on the player's page to open the Unity UI Toolkit panel. The header button remains available until FM accepts the menu entry. `ProfileReader`, the verified original-portrait cache and the hair/beard registries supply player facts. Style and identity intent remain separate; a generated image is a candidate until the player explicitly adopts it. Restoring the game portrait removes only this project's mapping and retains candidates and the accepted identity reference.
 
 The panel calls the local Python core through `NativeClient`. The plugin starts a hidden helper when needed, validates its game owner and project path, and the helper exits after its owning game. Normal mode has no development website; ModelScope/OpenAI adapters, JSON configuration, durable image jobs and manual import share the same candidate pipeline. Provider capabilities and live validation are documented in [PROVIDERS](../../../docs/PROVIDERS.md).
 
-Career identity comes from actual load/save observations and verified lineage, not a player-selected save label. Each panel opening uses a new view ID; late work cannot attach to another player. Image writes and rollback are handled by Python; `GamePortraits` refreshes FM after adoption or restoration. See [CAREER_CONTEXT](../../../docs/CAREER_CONTEXT.md) and [CONTRACTS](../../../docs/CONTRACTS.md).
+Career identity comes from actual load/save observations and verified lineage, not a player-selected save label. Each panel opening uses a new view ID; late work cannot attach to another player. Image writes and rollback are handled by Python; `GamePortraits` refreshes FM after adoption or restoration. See [CAREER_CONTEXT](../../../docs/game/CAREER_CONTEXT.md) and [CONTRACTS](../../../docs/development/CONTRACTS.md).
 
 Original 3D capture uses `GetPixels32` and the managed `PortraitPng` encoder. Do not restore Unity's reconstructed `ImageConversion.EncodeToPNG` call: it caused an IL2CPP crash. Original-resource ID, requested ID and displayed texture must agree. Kit uploads and candidate imports remain distinct; file selection only opens after an explicit player action.
 
