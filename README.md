@@ -1,6 +1,6 @@
 # FM 球员影像室
 
-FM27 球员头像生成工具
+FM Portrait Studio · FM27 随机人头像生成工具
 
 [项目网页](https://laobeedeng.github.io/FM-Portrait-Studio/) · [下载插件](https://github.com/LAObeeDENG/FM-Portrait-Studio/releases) · [安装使用](#快速开始) · [API 配置](docs/PROVIDERS.md) · [问题反馈](#问题反馈)
 
