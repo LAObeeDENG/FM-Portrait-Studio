@@ -21,7 +21,7 @@ using UnityEngine.UIElements;
 
 namespace Mymod.FM27;
 
-[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.1")]
+[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.2")]
 public sealed partial class Plugin : BasePlugin
 {
     internal static Plugin? Instance;
@@ -195,8 +195,8 @@ public sealed partial class Plugin : BasePlugin
                 Evidence("panel_closed", name, id);
             }
             PollBackend(root, page, name, id);
-            if (UpdatePortraitMenu(root, header, name, id)) return;
-            if (_button?.parent?.Pointer == header.Pointer || Find(header, "mymod-generate-portrait") != null) return;
+            if (UpdatePortraitMenu(root, page.MenuHeader, name, id)) return;
+            if (_button?.parent?.Pointer == header.Pointer || ProfileReader.Named(header, "mymod-generate-portrait") != null) return;
             DetachButton();
             _openManaged = OpenCurrent;
             _openNative = (Il2CppSystem.Action)_openManaged;
@@ -249,7 +249,7 @@ public sealed partial class Plugin : BasePlugin
                 text => GUIUtility.systemCopyBuffer = text,
                 CancelPreview, () => ExportMaterials(viewId), () => SelectImageFile(true), () => ChangeKit(false), DiscardPendingKit,
                 () => ChangeKit(true), ClearBrief, SelectGenerationModel,
-                (style, mode, useOriginal) => GenerateCurrent(viewId, style, mode, useOriginal), ControlGeneration,
+                () => GenerateCurrent(viewId), ControlGeneration,
                 _helper.OpenConfiguration, OpenCurrent);
             _openIdentity = identity;
             _viewId = viewId;
@@ -298,7 +298,7 @@ public sealed partial class Plugin : BasePlugin
     {
         if (Root()?.Pointer != root.Pointer) return false;
         var page = PlayerPage.Resolve(root);
-        return page != null && page.Header.Pointer == header.Pointer && page.Identity == (name, id);
+        return page != null && page.MenuHeader.Pointer == header.Pointer && page.Identity == (name, id);
     }
 
     private (VisualElement Root, PlayerPage Page) CurrentPage(NativeClient.Context context, string viewId)
@@ -358,6 +358,8 @@ public sealed partial class Plugin : BasePlugin
                 _panel.SetStatus(_helper.Development ? "已连接项目的开发服务。" : "本地组件已连接。");
                 Evidence("backend_connected", name, id);
                 _kitTask = _client.Assets(context);
+                // Ignore any older settings response still in flight from the unbound view.
+                _catalogTask = null;
                 SetGenerationCatalog(context.Catalog);
                 RefreshCandidates();
                 OfferCareerCleanup(root);
@@ -370,14 +372,14 @@ public sealed partial class Plugin : BasePlugin
             _prepareTask = null;
             try
             {
-                _brief = task.GetAwaiter().GetResult();
-                _panel.SetPrompt(_brief.Text, _brief.KitSummary, _brief.PortrayalSummary);
+                var brief = task.GetAwaiter().GetResult();
+                _panel.SetPrompt(brief.Text, brief.KitSummary, brief.PortrayalSummary);
+                _brief = brief;
                 _panel.SetStatus((_preparingStyle == "match" ? "赛场近景" : "定妆半身") + "描述已准备。");
                 Evidence("prompt_prepared", name, id, _preparingStyle);
-                if (_generateAfterPrepare) SubmitBrief();
             }
             catch (Exception error) { _panel.SetStatus("准备描述失败：" + error.Message, PanelTone.Error); }
-            finally { _generateAfterPrepare = false; DisplayGeneration(); _panel.SetBusy(Busy); }
+            finally { DisplayGeneration(); _panel.SetBusy(Busy); }
         }
         if (_importTask == null && _listTask?.IsCompleted == true)
         {
@@ -699,21 +701,16 @@ public sealed partial class Plugin : BasePlugin
 
     internal static IEnumerable<VisualElement> Elements(VisualElement node)
     {
-        yield return node;
-        var children = node.hierarchy;
-        for (int i = 0; i < children.childCount; i++)
-            foreach (var child in Elements(children.ElementAt(i))) yield return child;
-    }
-
-    private static VisualElement? Find(VisualElement? root, string name)
-    {
-        if (root == null) return null;
-        var first = root.Q<VisualElement>(name);
-        if (first == null) return null;
-        if (first.worldBound.width > 0 && first.worldBound.height > 0) return first;
-        foreach (var element in Elements(root))
-            if (element.name == name && element.worldBound.width > 0 && element.worldBound.height > 0) return element;
-        return null;
+        // Reverse push preserves UI order without allocating an iterator for every child.
+        var pending = new Stack<VisualElement>();
+        pending.Push(node);
+        while (pending.TryPop(out var current))
+        {
+            yield return current;
+            var children = current.hierarchy;
+            for (int i = children.childCount - 1; i >= 0; i--)
+                pending.Push(children.ElementAt(i));
+        }
     }
 
     internal static string? BoundName(VisualElement element)

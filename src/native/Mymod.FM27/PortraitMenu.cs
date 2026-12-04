@@ -41,7 +41,7 @@ public sealed partial class Plugin
             if (plugin?._menuPage is not { } page || __0 == null) return;
             try
             {
-                if (ActionFrame(__0.Target, page.Scope) != null &&
+                if (plugin.ActionFrame(__0.Target, page, opening: true) != null &&
                     plugin._contributor?.TryCast<IMenuContributor>() is { } contributor)
                     __0.AddContributor(contributor);
             }
@@ -104,7 +104,8 @@ public sealed partial class Plugin
                 page.Name == name && page.Id == id && page.Load == _loadId)
             {
                 var frame = _portraitEntry?.Frame ?? _actionFrame;
-                if (frame != null && Shown(frame) && header.Contains(frame))
+                if (frame != null && Shown(frame) && (header.Contains(frame) ||
+                    (_portraitEntry != null && ActionFrame(frame, page) != null)))
                 {
                     if (_button != null) DetachButton();
                     return true;
@@ -135,12 +136,29 @@ public sealed partial class Plugin
     private static bool IsActions(VisualElement node) =>
         node.name?.Contains("FrameActions", StringComparison.OrdinalIgnoreCase) == true;
 
-    private static VisualElement? ActionFrame(VisualElement? target, VisualElement scope)
+    private VisualElement? ActionFrame(VisualElement? target, MenuPage page, bool opening = false)
     {
         VisualElement? frame = null;
         for (var node = target; node != null; node = node.parent)
         {
-            if (node.Pointer == scope.Pointer) return frame;
+            if (node.Pointer == page.Scope.Pointer) return frame;
+            if (node.name == "PlayerReport")
+            {
+                if (frame?.name != "FrameActions" || !Shown(frame)) return null;
+                var report = page.Scope.parent;
+                while (report != null && report.name != "PlayerReport") report = report.parent;
+                if (report?.Pointer != node.Pointer) return null;
+                // A visible placeholder can survive a skin switch. Never attach to an
+                // unverified toolbar, but let the verified header show its own button.
+                if (frame.parent is { name: "PlayerReportHeaderRemapper" } binding &&
+                    Shown(binding) && BoundId(binding) == page.Id) return frame;
+                if (opening)
+                {
+                    _actionFrame = null;
+                    RemovePortraitEntry();
+                }
+                return null;
+            }
             if (IsActions(node)) frame = node;
         }
         return null;
@@ -158,7 +176,7 @@ public sealed partial class Plugin
                 context.Description is not { } menu) return;
             var previous = _portraitEntry;
             bool reused = previous?.Menu.Pointer == menu.Pointer;
-            if (ActionFrame(context.Target, page.Scope) is not { } frame || !MenuPageCurrent(page))
+            if (ActionFrame(context.Target, page) is not { } frame || !MenuPageCurrent(page))
             {
                 if (reused) RemovePortraitEntry();
                 return;
@@ -174,7 +192,7 @@ public sealed partial class Plugin
                 {
                     if (_portraitEntry is { } current && current.Token == token &&
                         EntryCurrent(current) && MenuPageCurrent(page) &&
-                        ActionFrame(frame, page.Scope) != null) OpenCurrent();
+                        ActionFrame(frame, page) != null) OpenCurrent();
                 }
                 catch (Exception error) { ReportMenuError(error); }
             });

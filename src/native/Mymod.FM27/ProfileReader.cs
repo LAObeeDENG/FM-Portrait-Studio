@@ -35,7 +35,7 @@ internal static class ProfileReader
             sources[prefix + key] = new { source = "game_read", evidence };
         }
 
-        var banner = Named(header, "report-player-banner-max") ?? header;
+        var banner = Named(header, "MovedMaximumBanner") ?? Named(header, "report-player-banner-max") ?? header;
         foreach (var text in Texts(banner))
         {
             var match = Age.Match(text);
@@ -125,8 +125,16 @@ internal static class ProfileReader
     }
 
     private static bool Visible(VisualElement e) => e.worldBound.width > 0 && e.worldBound.height > 0;
-    internal static VisualElement? Named(VisualElement? root, string name) => root == null ? null :
-        Plugin.Elements(root).FirstOrDefault(e => e.name == name && Visible(e));
+    internal static VisualElement? Named(VisualElement? root, string name)
+    {
+        if (root == null) return null;
+        var first = root.Q<VisualElement>(name);
+        if (first == null || Visible(first)) return first;
+        // A skin can keep an inactive copy before the visible one.
+        foreach (var match in root.Query<VisualElement>(name, (string?)null).ToList())
+            if (Visible(match)) return match;
+        return null;
+    }
     private static string? Label(VisualElement e)
     {
         string? raw = e.TryCast<TextElement>()?.text;

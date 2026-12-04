@@ -32,6 +32,14 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(studio["facts"], match["facts"])
         self.assertEqual(studio["facts"]["肤色"], "浅橄榄色")
         self.assertEqual(studio["facts"]["资料来源"], "虚构示例")
+        self.assertIn("真实人像摄影质感，保留自然的皮肤纹理、细微毛孔、肤色变化和发丝细节。", studio["photography"])
+        self.assertIn("真实赛场摄影风格，保留自然的皮肤纹理。", match["photography"])
+        for phrase in ("保留下颌", "突出面部", "细微毛孔", "肤色变化", "发丝细节"):
+            self.assertNotIn(phrase, match["text"])
+        for brief in (studio, match):
+            self.assertNotIn("水印", brief["text"])
+            self.assertIn("国籍仅作背景，不据此指定族裔。", brief["identity_direction"])
+            self.assertIn("肩颈和上身比例符合球员的身高、体重及体型。", brief["identity_direction"])
         self.assertIn("定妆照", studio["text"])
         self.assertIn("赛场近景", match["text"])
         self.assertIn("使用柔和均匀光线与中性浅灰背景。", studio["text"])
@@ -68,7 +76,7 @@ class PromptTests(unittest.TestCase):
         self.assertNotIn("深棕", brief["text"])
         self.assertIn("肤色", str(brief["warnings"]))
         self.assertIn("已采用", brief["text"])
-        self.assertIn("肤色、发色、发型和胡须沿用参考图", brief["text"])
+        self.assertIn("沿用未发生变化的外貌特征", brief["text"])
         self.assertNotIn("创作空间", str(brief["warnings"]))
         self.assertNotIn("已采用", build_prompt(player, "match")["text"])
         self.assertIn("创作空间", str(build_prompt(player, "match")["warnings"]))
@@ -92,7 +100,7 @@ class PromptTests(unittest.TestCase):
                 self.assertNotIn("旧款紫色", brief["text"])
                 self.assertNotIn(kit["source"], brief["text"])
                 if mode == "preserve":
-                    self.assertIn("旧头像中的衣服不限制本次着装", brief["text"])
+                    self.assertIn("穿着本次指定的球衣", brief["text"])
             simple = build_prompt(player, style, kit_reference={**kit, "image_path": None})
             self.assertIn(kit["description"], simple["text"])
             self.assertNotIn("kit.png", simple["text"])
@@ -161,8 +169,8 @@ class PromptTests(unittest.TestCase):
             store.update_player(key, {"appearance": {"eye_colour": "灰色"}})
             updated = store.prompt(key, "match", identity_mode="preserve")
             self.assertEqual(updated["reference_id"], candidate["id"])
-            self.assertEqual(updated["prompt_version"], "portrait-v19")
-            self.assertIn("同一人", updated["text"])
+            self.assertEqual(updated["prompt_version"], "portrait-v22")
+            self.assertIn("同一名球员", updated["text"])
             self.assertIn("眼色：灰色", updated["text"])
             self.assertIsNone(store.prompt(key, "studio", identity_mode="redesign")["reference_id"])
             previous = Store(directory).state()["requests"][0]
@@ -229,13 +237,13 @@ class PromptTests(unittest.TestCase):
                 self.assertEqual(redesign["facts"], preserve["facts"])
                 self.assertEqual(redesign["identity_mode"], "redesign")
                 self.assertEqual(preserve["identity_mode"], "preserve")
-                self.assertIn("重新设计", redesign["text"])
-                self.assertIn("同一人", preserve["text"])
+                self.assertIn("具有个人辨识度的真人面孔", redesign["text"])
+                self.assertIn("同一名球员", preserve["text"])
                 rendered = build_prompt(self.players[1], style, use_original_portrait=True)
                 self.assertIn("game-portrait.png", rendered["text"])
-                self.assertIn("大致脸部结构真人化", rendered["text"])
-                self.assertIn("以明确资料为准", rendered["text"])
-                self.assertIn("不作真人身份图", rendered["text"])
+                self.assertIn("脸部轮廓、五官布局、发型和胡须特征", rendered["text"])
+                self.assertIn("具体外貌以人物资料为准", rendered["text"])
+                self.assertNotIn("已采用的人像", rendered["text"])
                 self.assertEqual(rendered["portrayal"], redesign["portrayal"])
         for flag, mode in ((True, "redesign"), (False, "preserve"), ("false", None), (None, "keep")):
             with self.subTest(flag=flag, mode=mode), self.assertRaises(ValueError):
@@ -245,9 +253,12 @@ class PromptTests(unittest.TestCase):
         player = {"date_of_birth": "2009-08-20", "save_date": "2026-08-19", "age": 21}
         brief = build_prompt(player, "studio")
         self.assertEqual(brief["facts"]["存档年龄（岁）"], 16)
+        self.assertIn("符合16岁的年龄特征", brief["text"])
+        self.assertNotIn("岁", build_prompt({}, "studio")["text"])
         self.assertIn("日期不符", str(brief["warnings"]))
         player["save_date"] = "2026-08-20"
-        self.assertEqual(build_prompt(player, "studio")["facts"]["存档年龄（岁）"], 17)
+        self.assertIn("符合17岁的年龄特征", build_prompt(player, "studio", use_original_portrait=True)["text"])
+        self.assertIn("当前年龄（17岁）", build_prompt(player, "match", True)["text"])
 
     def test_single_score_cannot_choose_expression_and_raw_range_stays_local(self):
         player = {"source": "game_read", "football_profile": {"position": "后腰", "attributes": {"composure": "14–17"}},

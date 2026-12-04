@@ -17,8 +17,8 @@ const downloadNote = document.getElementById("download-note");
 
 if (config.downloadUrl) {
   downloadLink.href = config.downloadUrl;
-  downloadLink.download = "FM-Portrait-Studio-0.7.1.zip";
-  downloadLink.textContent = "下载 0.7.1";
+  downloadLink.download = "FM-Portrait-Studio-0.7.2.zip";
+  downloadLink.textContent = "下载 0.7.2";
   downloadNote.hidden = true;
 } else {
   downloadLink.href = "#install-steps";

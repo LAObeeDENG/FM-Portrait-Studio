@@ -11,6 +11,7 @@ namespace Mymod.FM27;
 // A snapshot for one synchronous UI operation. Resolve again after any await or navigation.
 internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (string? Name, string? Id) Identity)
 {
+    internal VisualElement MenuHeader { get; init; } = Header;
     // The idle poll may reuse control locations briefly, never their contents.
     // An action or a completed backend task always performs the full ambiguity check.
     private sealed record Anchors(VisualElement Name, VisualElement Id, VisualElement Marker, long Until);
@@ -32,10 +33,25 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
         var panel = PanelManager.Instance?.GetOpenPanelInHighestLayer();
         var header = Unique(root, "ReportHeader", out bool multiple);
         if (multiple) return null;
+        VisualElement? menuHeader = null;
+        string? menuId = null;
         // FM can put the report header outside the topmost content panel.
         if (header != null && panel != null && !panel.Contains(header))
         {
-            if (Unique(header, "PersonPicture", out _) == null) return null;
+            if (Unique(header, "PersonPicture", out multiple) == null)
+            {
+                // A skin may hide just the portrait or move the entire player banner.
+                if (multiple || Unique(header, "PlayerReportHeaderRemapper", out _) is not {} binding ||
+                    Plugin.BoundId(binding) is not string idValue) return null;
+                var report = header.parent;
+                while (report != null && report.name != "PlayerReport") report = report.parent;
+                if (report == null) return null;
+                var moved = Unique(report, "MovedPlayerReportHeader", out multiple);
+                if (multiple) return null;
+                menuHeader = header;
+                menuId = idValue;
+                header = moved ?? header;
+            }
             panel = null;
         }
         if (panel != null && (panel.CurrentState != GamePanel.State.Active || !root.Contains(panel))) return null;
@@ -54,7 +70,12 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
             _anchors = anchors;
             page = new PlayerPage(scope, header, (name, id));
         }
-        page ??= Read(scope, header);
+        page ??= Read(scope, header, menuHeader != null);
+        if (menuHeader != null)
+        {
+            if (page == null || page.Identity.Id != menuId || string.IsNullOrWhiteSpace(page.Identity.Name)) return null;
+            return header == menuHeader ? page : page with { MenuHeader = menuHeader };
+        }
         if (panel != null && page != null)
         {
             _observed = (header.Pointer, panel.Key.m_key, page.Identity.Name, page.Identity.Id);
@@ -80,7 +101,7 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
     private static bool Shown(VisualElement item) =>
         item.visible && item.worldBound.width > 0 && item.worldBound.height > 0;
 
-    private static PlayerPage? Read(VisualElement scope, VisualElement header)
+    private static PlayerPage? Read(VisualElement scope, VisualElement header, bool requireBinding)
     {
         string? name = null, id = null;
         VisualElement? nameControl = null, idControl = null, marker = null;
@@ -110,7 +131,7 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
             }
         }
         marker ??= Unique(scope, "PlayerAttributesBlock", out _);
-        if (marker == null) return null;
+        if (marker == null || (requireBinding && idControl == null)) return null;
         if (nameControl != null && idControl != null)
             _anchors = new Anchors(nameControl, idControl, marker, Environment.TickCount64 + 2000);
         return new PlayerPage(scope, header, (name, id ?? Plugin.VisibleId(header)));

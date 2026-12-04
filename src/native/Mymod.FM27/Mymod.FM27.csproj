@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>Mymod.FM27</AssemblyName>
-    <Version>0.7.1</Version>
+    <Version>0.7.2</Version>
     <RootNamespace>Mymod.FM27</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>

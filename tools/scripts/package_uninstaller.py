@@ -14,7 +14,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'src/native/Mymod.Installer'
 EXE = '卸载头像工具.exe'
-NAME = 'FM27-Portraits-Uninstall-0.7.1'
+NAME = 'FM27-Portraits-Uninstall-0.7.2'
 
 
 def build_uninstaller(work, runtime_files=None, plugin=None):

@@ -24,7 +24,7 @@ public sealed partial class Plugin
     }
     private JobCommand? _command;
     private bool CommandInFlight => _command is { Error: null };
-    private bool _explicitModel, _jobKnown, _generateAfterPrepare;
+    private bool _explicitModel, _jobKnown;
     private string? _resultCandidateId;
     private bool _listPredatesResult;
     private float _nextCatalog, _nextJob;
@@ -64,30 +64,21 @@ public sealed partial class Plugin
         DisplayGeneration();
     }
 
-    private bool CanGenerate => _jobKnown && !CommandInFlight && _job?.Running != true && _job?.Status != "paused" &&
-        (_job == null || (_brief != null && _job.RequestId != _brief.Id));
+    private bool CanGenerate => _brief != null && !string.IsNullOrWhiteSpace(_brief.Text) &&
+        _jobKnown && !CommandInFlight && _job?.Running != true && _job?.Status != "paused" &&
+        _job?.RequestId != _brief.Id;
 
-    private void GenerateCurrent(string viewId, string style, string mode, bool useOriginal)
+    private void GenerateCurrent(string viewId)
     {
         RequireIdle();
-        if (!CanGenerate) throw new InvalidOperationException("请先检查当前任务。生成另一张照片需要重新准备描述。");
-        if (_brief != null) SubmitBrief();
-        else
-        {
-            PrepareCurrent(viewId, style, mode, useOriginal);
-            _generateAfterPrepare = true;
-        }
-    }
-
-    private void SubmitBrief()
-    {
+        if (_brief == null || !CanGenerate) throw new InvalidOperationException("请先核对任务并准备新的描述。");
         var context = _context!;
-        CurrentPage(context, _viewId!);
+        CurrentPage(context, viewId);
         if (_catalog?.Providers.FirstOrDefault(p => p.Id == _providerId)?.Models
                 .FirstOrDefault(m => m.Id == _modelId)?.Ready != true)
             throw new InvalidOperationException("当前模型尚未就绪，请检查生成设置。");
-        _command = new(_brief!.Id, JobAction.Submit);
-        _jobTask = _client.Generate(context, _brief!.Id);
+        _command = new(_brief.Id, JobAction.Submit);
+        _jobTask = _client.Generate(context, _brief.Id);
         _panel.SetJobState("正在提交本次描述…", false, false, false);
     }
 
@@ -138,7 +129,11 @@ public sealed partial class Plugin
             catch (Exception error) { _panel.SetCatalogReadError(error.Message); }
             _nextCatalog = now + 2;
         }
-        if (_catalogTask == null && now >= _nextCatalog) _catalogTask = _client.Providers(_catalog);
+        // Connect already returns the catalog. Keep settings available without a bound save.
+        bool connecting = _connectTask != null || (_context == null && _pendingKit != null) ||
+            (_connectWhenReady && _careerTask != null);
+        if (_catalogTask == null && now >= _nextCatalog && !connecting)
+            _catalogTask = _client.Providers(_catalog);
         if (_context == null || _deletion?.Context.PlayerKey == _context.PlayerKey) return;
 
         if (_jobTask?.IsCompleted == true)
@@ -197,7 +192,7 @@ public sealed partial class Plugin
         _jobTask = null;
         _resultCandidateId = null;
         _listPredatesResult = false;
-        _jobKnown = _generateAfterPrepare = false;
+        _jobKnown = false;
         _nextCatalog = _nextJob = 0;
     }
 }

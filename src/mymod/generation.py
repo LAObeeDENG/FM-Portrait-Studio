@@ -55,13 +55,13 @@ _PROFILE_FIELDS = {
 _INTERNAL_FACTS = {"player_id", "game_version", "save_context", "is_newgen", "portrait_target_id"}
 _STUDIO = (
     "拍一张写实的俱乐部定妆照。平视机位，从完整头顶拍到上胸，面孔居中，留少量裁切空间。",
-    "使用柔和均匀光线与中性浅灰背景。人物表现中的细节以自然站姿、肩颈状态和轻微表情体现。",
+    "使用柔和均匀光线与中性浅灰背景。",
 )
 _MATCH = (
-    "写实赛场近景抓拍，定格上述瞬间。完整头顶至上胸入镜，保留下颌，突出面部。",
+    "写实赛场近景抓拍，定格上述瞬间。完整头顶至上胸入镜。",
     "自然球场光，虚化草地或看台，全身和足球可在画外。",
 )
-PROMPT_VERSION = "portrait-v19"
+PROMPT_VERSION = "portrait-v22"
 _MODEL_PATHS = {"age", "gender", "nationality", "club", "football_profile.position",
                 *["appearance." + key for key in _APPEARANCE],
                 "kit_reference.primary_colour", "kit_reference.secondary_colour", "kit_reference.badge"}
@@ -215,20 +215,36 @@ def build_prompt(player: dict, style: str, use_reference: bool | None = None, *,
         elif description:
             clothing = "球衣：" + description
     elif "球衣主色" in facts or "球衣辅色" in facts or "队徽参考" in facts:
-        clothing = "按已知配色和队徽参考穿球衣，省略未记录的标识。"
-    photography.append(clothing)
-    photography.append("方形构图，肤质自然，缩成头像时面孔仍清晰。无姓名、评分、卡框或水印。")
-    identity = []
+        clothing = "按已知配色和队徽参考穿球衣。"
+    photography.extend((
+        clothing,
+        "真实人像摄影质感，保留自然的皮肤纹理、细微毛孔、肤色变化和发丝细节。"
+        if style == "studio" else "真实赛场摄影风格，保留自然的皮肤纹理。",
+        "方形构图，面部对焦清晰。",
+    ))
+    age = facts.get("存档年龄（岁）")
     if identity_mode == "preserve":
-        identity.append("以已采用头像为身份参考，为同一人拍新照，保留脸型、五官比例和辨识度。按新资料调整年龄和外貌，未更新的肤色、发色、发型和胡须沿用参考图。旧头像中的衣服不限制本次着装。")
+        maturity = f"，依据当前年龄（{age}岁）自然呈现面部成熟度与皮肤状态的变化" if age is not None else ""
+        identity = [
+            "以已采用的人像为身份参考，为同一名球员拍摄新的照片。",
+            f"保持脸型、五官比例和个人辨识度{maturity}。",
+            "沿用未发生变化的外貌特征，穿着本次指定的球衣。",
+        ]
     else:
-        identity.append("依已知年龄和外貌重新设计有个人特征的真人面孔，不沿用旧脸。")
         if use_original_portrait:
-            identity.append("game-portrait.png 仅供游戏原始 3D 造型参考：将可见发型、胡须和大致脸部结构真人化，以明确资料为准。不照搬塑料质感、卡通渲染、光照或服装，不作真人身份图。")
+            identity = [
+                "以游戏原始3D头像（game-portrait.png）为造型参考，保留可辨认的脸部轮廓、五官布局、发型和胡须特征。",
+                "将游戏人物转化为具有真实骨骼结构、自然皮肤纹理和细腻毛发质感的真人形象。",
+                "具体外貌以人物资料为准，服装及光线按本次摄影要求呈现。",
+            ]
+        else:
+            identity = ["根据人物资料设计具有个人辨识度的真人面孔，五官自然，保留细微的不对称感。"]
+        if age is not None:
+            identity.append(f"面部轮廓、皮肤状态和神态符合{age}岁的年龄特征。")
     if "国籍" in facts:
-        identity.append("国籍仅作背景，不据此指定族裔。姿态不改变五官。")
-    if "身高（厘米）" in facts or "体重（公斤）" in facts:
-        identity.append("身高体重仅作肩颈和上身比例参考，不夸大肌肉。")
+        identity.append("国籍仅作背景，不据此指定族裔。")
+    if "身高（厘米）" in facts or "体重（公斤）" in facts or "体型" in facts:
+        identity.append("肩颈和上身比例符合球员的身高、体重及体型。")
     # Partial observations retain the last colour locally even after hair is removed.
     model_paths = _MODEL_PATHS.copy()
     if str(facts.get("头发长度", "")).casefold() in ("光头", "bald"):

@@ -144,7 +144,7 @@ internal sealed class PortraitSettingsPanel
                      Action<string>? copyPrompt = null, Action? cancelPreview = null,
                      Action? exportMaterials = null, Action? pickKit = null, Action? saveKit = null,
                      Action? cancelKit = null, Action? removeKit = null, Action? settingsChanged = null,
-                     Action<string, string>? selectGenerationModel = null, Action<string, string, bool>? generate = null,
+                     Action<string, string>? selectGenerationModel = null, Action? generate = null,
                      Action<bool>? controlJob = null, Action? openConfiguration = null, Action? retryConnection = null)
     {
         Close();
@@ -439,7 +439,10 @@ internal sealed class PortraitSettingsPanel
             footer.style.paddingTop = 6;
             footer.style.borderTopWidth = 1;
             footer.style.borderTopColor = Surface;
-            _generate = AddButton(footer, "生成照片", () => generate?.Invoke(style, _identityMode, _originalToggle.value));
+            _generate = AddButton(footer, "生成照片", () =>
+            {
+                if (CanAct && HasPrepared && _allowJob) generate?.Invoke();
+            });
             _submit = AddButton(footer, "准备描述", () =>
             {
                 if (!CanAct) return;
@@ -801,7 +804,9 @@ internal sealed class PortraitSettingsPanel
             return ("当前接入未启用人脸参考，请更换支持参考图的模型，或选择重新设计。", PanelTone.Attention);
         if (_selectedModel.ReferenceLimit == 0 && _originalToggle?.value == true)
             return ("当前接入未启用参考图，请更换模型或关闭原 3D 参考。", PanelTone.Attention);
-        if (!_allowJob) return (string.IsNullOrEmpty(_jobInfo?.text) ? "正在核对已有任务…" : _jobInfo.text, _jobTone);
+        if (!_allowJob && !string.IsNullOrEmpty(_jobInfo?.text)) return (_jobInfo.text, _jobTone);
+        if (!HasPrepared) return ("请先准备描述。", PanelTone.Normal);
+        if (!_allowJob) return ("正在核对已有任务…", PanelTone.Normal);
         return (null, PanelTone.Normal);
     }
 

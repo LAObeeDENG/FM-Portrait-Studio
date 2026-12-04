@@ -182,7 +182,7 @@ class PlayerBriefTests(unittest.TestCase):
         self.assertEqual(requests['match']['identity_mode'], 'preserve')
         self.assertEqual(requests['match']['reference_id'], candidate['id'])
         self.assertEqual((folder / 'reference.png').read_bytes(), self.store.image_path(candidate['id']).read_bytes())
-        self.assertIn('同一人', (folder / 'match.txt').read_text(encoding='utf-8'))
+        self.assertIn('同一名球员', (folder / 'match.txt').read_text(encoding='utf-8'))
         self.assertEqual(self.store.state()['requests'][:len(before['requests'])], before['requests'])
         self.assertEqual(self.store.state()['accepted'], before['accepted'])
         self.assertEqual(self.store.state()['candidates'], before['candidates'])
