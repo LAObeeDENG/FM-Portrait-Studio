@@ -62,6 +62,29 @@ public sealed partial class Plugin
     }
     private PortraitEntry? _portraitEntry;
     private bool _menuErrorReported;
+    private int _alignmentChecks;
+
+    // The built-in SIText rows have no inset. Unity Label adds both margin and padding.
+    private static bool AlignPortraitAction(VisualElement header, PortraitEntry entry)
+    {
+        var root = header.panel?.visualTree;
+        if (root == null) return false;
+        foreach (var content in root.Query<VisualElement>("ContentBaseElement", (string?)null).ToList())
+        {
+            var row = content.parent?.TryCast<CascadingMenu.EntryElement>();
+            if (row?.m_controller?.Description?.Pointer != entry.Menu.Pointer ||
+                row.Target.Index != entry.Id.Index || row.Target.Version != entry.Id.Version) continue;
+            foreach (var node in Elements(content))
+            {
+                var label = node.TryCast<Label>();
+                if (label?.text != "生成头像" || label.worldBound.width <= 0) continue;
+                label.style.marginLeft = 0;
+                label.style.paddingLeft = 0;
+                return true;
+            }
+        }
+        return false;
+    }
 
     private bool UpdatePortraitMenu(VisualElement root, VisualElement header, string? name, string? id)
     {
@@ -72,6 +95,11 @@ public sealed partial class Plugin
                 page.Name == name && page.Id == id && page.Load == _loadId)
             {
                 if (_portraitEntry is not { } entry) return false;
+                if (_alignmentChecks > 0)
+                {
+                    _alignmentChecks--;
+                    if (AlignPortraitAction(header, entry)) _alignmentChecks = 0;
+                }
                 if (entry.Frame.visible && entry.Frame.worldBound.width > 0 && entry.Frame.worldBound.height > 0 &&
                     ActionFrame(entry.Frame, header) != null) return true;
             }
@@ -112,6 +140,8 @@ public sealed partial class Plugin
                 if (reused) RemovePortraitEntry();
                 return;
             }
+            // First open can populate the visible rows after the menu event.
+            _alignmentChecks = 3;
             if (reused && previous != null && previous.Frame.Pointer == frame.Pointer &&
                 EntryCurrent(previous) && OwnsEntry(previous)) return;
             RemovePortraitEntry();

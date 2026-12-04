@@ -18,11 +18,19 @@ the licensors of FM 球员影像室 grant you additional permission to convey
 the resulting work. Corresponding Source for a non-source form of such a
 combination need not include the source code of those parts.
 
-## 上游与第三方
+## 署名与依赖
 
-RegenerateFM 的原有署名、附加许可及修改版名称条款保留在 `src/native/Mymod.FM27/RegenerateFM-NOTICE.md`，完整分发包中位于 `source/native/Mymod.FM27/`。本项目是使用“FM 球员影像室”名称的独立修改版本。
+原生插件改编自 Rob Macrae 的 [RegenerateFM](https://github.com/robdmac/RegenerateFM/tree/6a0a4f57d9acb30bb7fe3523ff54cd3e1c83af4b)（Copyright © 2026 Rob Macrae），涉及球员资料绑定、菜单、头像读取与刷新、PNG 编码和肤色词表。FM 球员影像室是独立修改版。[原始署名、附加许可和名称条款](../../src/native/Mymod.FM27/RegenerateFM-NOTICE.md)
 
-第三方依赖保留各自许可，不因本项目选择 GPL 而改变。来源和分发位置列在 `THIRD_PARTY_NOTICES.md`；完整包中该文件位于 `source/`，依赖许可同时随各组件提供。
+第三方组件沿用各自许可。安装包在 `source/` 提供源码和许可说明，后台依赖随 `payload/runtime.zip` 分发。
+
+| 组件 | 用途 | 许可及安装包内的位置 |
+| --- | --- | --- |
+| Pillow 13.0.0 | 头像及参考图的读取和处理 | MIT-CMU，见后台包内 `python/packages/pillow-13.0.0.dist-info/licenses/LICENSE` |
+| fmsave 0.14.9 | 离线读取 FM 存档 | MIT，见后台包内 `python/packages/fmsave-0.14.9.dist-info/licenses/LICENSE` |
+| CPython 3.13.17 | Windows 便携后台 | 解释器及随附组件许可见后台包内 `python/LICENSE.txt` |
+| backports.zstd 1.8.1 | 便携 Python 的 Zstandard 支持 | PSF-2.0，见后台包内 `python/packages/backports_zstd-1.8.1.dist-info/licenses/` 中的 `LICENSE.txt` 及 zstd 的 `LICENSE_zstd.txt` |
+| BepInEx 6.0.0-be.760+a1afbfb 及宿主组件 | 加载原生插件 | BepInEx、UnityDoorstop 为 LGPL 2.1，Il2CppInterop 为 LGPL 3.0。安装包 `licenses/bepinex/` 中的 `README.md` 逐项列出组件，`notices/` 收录许可，`source/` 收录上述三项的对应源码，`SOURCES.sha256.txt` 记录固定来源及校验值 |
 
 ## 展示素材
 

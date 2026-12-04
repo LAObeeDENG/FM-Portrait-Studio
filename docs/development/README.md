@@ -2,7 +2,7 @@
 
 以下命令在 Windows 的仓库根目录运行。后台源码和原生插件在 `src/`，开发脚本和配置模板在 `tools/`。游戏接入已在 Steam 版 FM27 27.1.1.2511875 和 BepInEx be.760 上测试。
 
-[游戏接入](../game/README.md) · [本机接口](CONTRACTS.md) · [生图协议](API_PROTOCOLS.md) · [打包](BUILD.md)
+[游戏接入](CAREER_CONTEXT.md#游戏内接入) · [本机接口](CONTRACTS.md) · [生图协议](CONTRACTS.md#图片服务协议) · [打包](BUILD.md)
 
 ## Python 后台
 
@@ -53,4 +53,4 @@ python -B -X utf8 tools/scripts/probe_offline_save.py --save '<本地存档路�
 
 提交前核对实际文件清单。凭据只提交空模板。个人配置、存档、私人照片、运行数据、游戏和 Unity/SI 程序集、interop、SDK、依赖缓存及构建产物均不入库。不要用 `git add -f` 绕过忽略规则。
 
-[完整打包步骤](BUILD.md) · [GPL-3.0-or-later](../../LICENSE) · [许可范围与附加许可](../legal/LICENSING.md) · [第三方声明](../legal/THIRD_PARTY_NOTICES.md)
+[完整打包步骤](BUILD.md) · [GPL-3.0-or-later](../../LICENSE) · [许可说明](LICENSING.md)

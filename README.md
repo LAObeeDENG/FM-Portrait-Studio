@@ -1,8 +1,20 @@
-# FM 球员影像室
+<p align="center">
+  <img src="site/assets/brand-mark.svg" width="72" height="72" alt="">
+</p>
 
-FM Portrait Studio · FM27 随机人头像生成工具
+<h1 align="center">FM 球员影像室</h1>
 
-[项目网页](https://laobeedeng.github.io/FM-Portrait-Studio/) · [下载插件](https://github.com/LAObeeDENG/FM-Portrait-Studio/releases) · [安装使用](#快速开始) · [API 配置](docs/PROVIDERS.md) · [问题反馈](#问题反馈)
+<p align="center">FM Portrait Studio　/　FM27 随机人头像生成工具</p>
+
+<p align="center">
+  <a href="https://laobeedeng.github.io/FM-Portrait-Studio/"><img alt="项目网页" height="24" src="https://img.shields.io/badge/项目网页-7651B9?style=flat-square&amp;logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIvPjxlbGxpcHNlIGN4PSIxMiIgY3k9IjEyIiByeD0iNCIgcnk9IjEwIi8%2BPHBhdGggZD0iTTIgMTJoMjAiLz48L3N2Zz4%3D"></a>
+  <a href="https://github.com/LAObeeDENG/FM-Portrait-Studio/releases/latest"><img alt="下载插件" height="24" src="https://img.shields.io/badge/下载插件-285F62?style=flat-square&amp;logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIj48cGF0aCBkPSJNMTIgMnYxNG0tNi02IDYgNiA2LTZNMyAxNXY2aDE4di02Ii8%2BPC9zdmc%2B"></a>
+  <a href="https://github.com/LAObeeDENG/FM-Portrait-Studio/issues"><img alt="问题反馈" height="24" src="https://img.shields.io/badge/问题反馈-474454?style=flat-square&amp;logo=github&amp;logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="#快速开始">快速开始</a>　/　<a href="docs/GUIDE.md">使用指南</a>　/　<a href="docs/PROVIDERS.md">API 配置</a>
+</p>
 
 在随机人球员资料页生成或导入照片，预览后再决定要不要换上。
 
@@ -10,7 +22,7 @@ FM Portrait Studio · FM27 随机人头像生成工具
 
 ## 快速开始
 
-玩家安装请使用完整安装包。仓库源码 ZIP 用于开发和编译。
+请在 [Releases](https://github.com/LAObeeDENG/FM-Portrait-Studio/releases/latest) 下载完整安装包。源码 ZIP 仅供开发和编译。
 
 ### 安装
 
@@ -46,8 +58,8 @@ FM Portrait Studio · FM27 随机人头像生成工具
 
 C# 插件负责游戏内面板和头像刷新，Python 后台负责整理球员资料、生成描述、调用图片服务和管理候选照片。
 
-[开发说明](docs/development/README.md) · [游戏接入](docs/game/README.md) · [打包说明](docs/development/BUILD.md)
+[开发说明](docs/development/README.md) · [游戏接入](docs/development/CAREER_CONTEXT.md#游戏内接入) · [打包说明](docs/development/BUILD.md)
 
-## 许可
+---
 
-本项目采用 [GPL-3.0-or-later](LICENSE)。[许可范围与附加许可](docs/legal/LICENSING.md) · [第三方声明与致谢](docs/legal/THIRD_PARTY_NOTICES.md)
+[GPL-3.0-or-later](LICENSE) · [许可说明](docs/development/LICENSING.md)

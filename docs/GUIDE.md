@@ -40,4 +40,4 @@
 
 重装后如需恢复资料，在新安装尚未使用且 FM 已退出时，将备份里的 `FM27 Portrait Test/local` 复制回新安装的 `FM27 Portrait Test`。不要覆盖已有新照片的目录。若旧照片仍标为「已采用」，先恢复游戏原头像，再重新采用。
 
-完整包的构建说明和许可来源见 `source/BUILD.md` 与 `source/THIRD_PARTY_NOTICES.md`。
+完整包的构建和许可说明放在 `source/` 目录。

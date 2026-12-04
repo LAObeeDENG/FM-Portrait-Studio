@@ -22,11 +22,11 @@ PORTABLE = ROOT / 'local/tools/portable-python-3.13.17/python'
 HOST_ARCHIVE = ROOT / 'local/tools/BepInEx-be760.zip'
 HOST_SHA256 = '9753b825578a3c3a31cc10067cd45a44a7bf56d3c34c4679e24d6adfd0fba8ea'
 HOST_LEGAL = ROOT / 'local/toolstage/bepinex-760-legal'
-HOST_DOCS = ROOT / 'docs/legal/bepinex'
+HOST_DOCS = ROOT / 'tools/bepinex'
 PACKAGE_DOCS = {
     'DEVELOPMENT.md': 'development/README.md',
     'PROVIDERS.md': 'PROVIDERS.md',
-    'CAREER_CONTEXT.md': 'game/CAREER_CONTEXT.md',
+    'CAREER_CONTEXT.md': 'development/CAREER_CONTEXT.md',
     'CONTRACTS.md': 'development/CONTRACTS.md',
 }
 # The product accepts PNG/JPEG/WebP and does not render text into images.
@@ -114,13 +114,10 @@ def package(game_dir, output_dir, prototype=False):
     tools = ROOT / 'local/tools'
     with tempfile.TemporaryDirectory(dir=output_dir) as tmp:
         work = Path(tmp)
-        # The archive keeps its original layout for existing installers.
-        for name in ('LICENSING.md', 'THIRD_PARTY_NOTICES.md'):
-            doc = work / name
-            text = (ROOT / 'docs/legal' / name).read_text('utf-8')
-            doc.write_text(text.replace('(../../LICENSE)', '(LICENSE)').replace('(../../src/native/', '(native/'), 'utf-8')
-            files['source/' + name] = doc
-        files['runtime/LICENSING.md'] = work / 'LICENSING.md'
+        licensing = work / 'LICENSING.md'
+        text = (ROOT / 'docs/development/LICENSING.md').read_text('utf-8')
+        licensing.write_text(text.replace('(../../LICENSE)', '(LICENSE)').replace('(../../src/native/', '(native/'), 'utf-8')
+        files['source/LICENSING.md'] = files['runtime/LICENSING.md'] = licensing
         readme = 'source/native/Mymod.FM27/README.md'
         text = files[readme].read_text('utf-8')
         for name, source in PACKAGE_DOCS.items():
