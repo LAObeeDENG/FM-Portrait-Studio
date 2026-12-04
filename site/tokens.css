@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+  --color-paper: #100f16;
+  --color-paper-2: #1a1823;
+  --color-paper-3: #322e3c;
+  --color-ink: #f5f2f8;
+  --color-ink-2: #dedbe6;
+  --color-muted: #bbb6c9;
+  --color-rule: #393544;
+  --color-accent: #bc9cf6;
+  --color-accent-ink: #170f26;
+  --color-focus: #d7c1ff;
+  --shade: #100f16ed;
+  --clear: transparent;
+  --photo-rule: #f5f2f845;
+  --font-body: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-display: "Microsoft YaHei", "PingFang SC", sans-serif;
+  --container: 1280px;
+  --gutter: clamp(20px, 6vw, 108px);
+  --gap: clamp(24px, 4vw, 64px);
+  --section-gap: clamp(64px, 8vw, 124px);
+  --ease: cubic-bezier(.2,.72,.2,1);
+  --header: 80px;
+  --album: #e9e6f0;
+  --print: #1b1725;
+  --print-muted: #575066;
+  --print-rule: #b9b2c5;
+  --print-accent: #654493;
+  --overlay: #090912ec;
+}

@@ -1,4 +1,15 @@
 "use strict";
+const choices = document.querySelector(".cover-choices");
+const frames = document.querySelectorAll(".cover-frame");
+choices.hidden = false;
+choices.querySelectorAll("button").forEach((button, index, buttons) => {
+  button.addEventListener("click", () => {
+    buttons.forEach((item, i) => {
+      item.setAttribute("aria-pressed", String(i === index));
+      frames[i].hidden = i !== index;
+    });
+  });
+});
 
 const config = window.PORTRAIT_SITE || {};
 const downloadLink = document.getElementById("download");
@@ -52,6 +63,7 @@ if (typeof lightbox.showModal === "function") {
       lightboxImage.hidden = comparing;
       lightboxCompare.hidden = !comparing;
       if (comparing) {
+        lightboxCompare.querySelector("p").hidden = link.hasAttribute("data-reference");
         compareOriginal.src = link.href;
         comparePhoto.src = link.dataset.photo;
       } else {
@@ -69,26 +81,4 @@ if (typeof lightbox.showModal === "function") {
   lightbox.addEventListener("close", () => {
     [lightboxImg, compareOriginal, comparePhoto].forEach(img => img.removeAttribute("src"));
   });
-}
-
-const revealItems = document.querySelectorAll("[data-reveal]");
-const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-if (revealItems.length && "IntersectionObserver" in window && !motion.matches) {
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (!entry.isIntersecting) return;
-      entry.target.classList.add("is-visible");
-      observer.unobserve(entry.target);
-    });
-  }, { rootMargin: "0px 0px 64px 0px" });
-  revealItems.forEach(item => observer.observe(item));
-  document.documentElement.classList.add("reveal-ready");
-  function reduceMotion(event) {
-    if (!event.matches) return;
-    observer.disconnect();
-    document.documentElement.classList.remove("reveal-ready");
-    revealItems.forEach(item => item.classList.add("is-visible"));
-  }
-  if (motion.addEventListener) motion.addEventListener("change", reduceMotion);
-  else motion.addListener(reduceMotion);
 }
