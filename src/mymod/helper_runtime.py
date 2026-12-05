@@ -22,8 +22,8 @@ def watch_owner(server, owner_pid):
 
         def wait():
             try:
-                kernel.WaitForSingleObject(handle, 0xFFFFFFFF)
-                server.shutdown()
+                if kernel.WaitForSingleObject(handle, 0xFFFFFFFF) == 0:
+                    server.owner_exited()
             finally:
                 kernel.CloseHandle(handle)
     else:
@@ -33,7 +33,7 @@ def watch_owner(server, owner_pid):
                 try:
                     os.kill(owner_pid, 0)
                 except ProcessLookupError:
-                    server.shutdown()
+                    server.owner_exited()
                     return
                 time.sleep(2)
     threading.Thread(target=wait, daemon=True, name='portrait-owner').start()

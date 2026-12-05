@@ -195,13 +195,25 @@ def make_server(port=8765, data_dir=None, *, development=True, owner_pid=None, i
                 self._send(500, {'error': '操作失败；请查看 local/runtime/helper.log 并保留本地记录。'})
 
     class LocalServer(ThreadingHTTPServer):
+        game_exited = False
+
+        def owner_exited(self):
+            self.game_exited = True
+            self.shutdown()
+
         def server_close(self):
             try:
                 super().server_close()
             finally:
                 jobs.close()
                 careers.close()
-                data_lock.close()
+                try:
+                    if self.game_exited:
+                        cleanup.prune_empty_folders()
+                except (OSError, ValueError, KeyError) as error:
+                    print(f'跳过空头像目录清理：{error}', flush=True)
+                finally:
+                    data_lock.close()
 
     try:
         server = LocalServer(('127.0.0.1', port), Handler)

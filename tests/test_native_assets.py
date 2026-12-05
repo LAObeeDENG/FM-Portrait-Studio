@@ -70,7 +70,7 @@ class NativeAssetsTests(unittest.TestCase):
         deleted = self.call(route, args)
         self.assertEqual((deleted['candidates'], deleted['player_key'], deleted['view_id']),
                          ([], self.a['player_key'], self.a['view_id']))
-        self.assertEqual({p.name for p in folder.iterdir()}, {'record.json'})
+        self.assertFalse(folder.exists())
         self.assertEqual(self.call(route, args), deleted)
         with self.assertRaises(HTTPError):
             self.call(candidate['image_url'])

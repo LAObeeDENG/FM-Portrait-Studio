@@ -21,7 +21,7 @@ using UnityEngine.UIElements;
 
 namespace Mymod.FM27;
 
-[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.2")]
+[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.3")]
 public sealed partial class Plugin : BasePlugin
 {
     internal static Plugin? Instance;
@@ -316,7 +316,7 @@ public sealed partial class Plugin : BasePlugin
     private void PollBackend(VisualElement root, PlayerPage page, string? name, string? id)
     {
         PollDeletion();
-        PollCleanupDecision(root);
+        PollCleanupDecision();
         if (!_panel.IsOpen) return;
         if (_connectWhenReady && _activeSave is string save && _loadId is string loadId &&
             _viewId is string viewId && name != null && id != null)
@@ -362,7 +362,7 @@ public sealed partial class Plugin : BasePlugin
                 _catalogTask = null;
                 SetGenerationCatalog(context.Catalog);
                 RefreshCandidates();
-                OfferCareerCleanup(root);
+                CheckCareerCleanup();
             }
             catch (Exception error) { _panel.SetStatus("连接失败：" + error.Message, PanelTone.Error); _panel.ShowRetry(true); }
         }
@@ -439,6 +439,7 @@ public sealed partial class Plugin : BasePlugin
         }
         PollMaterials();
         PollGeneration();
+        OfferCareerCleanup(root);
     }
 
     private void RequireIdle()
@@ -647,7 +648,7 @@ public sealed partial class Plugin : BasePlugin
                 CommandInFlight ? _jobTask : _connectTask);
         _pendingKit?.Kit.Dispose();
         _pendingKit = null;
-        _cleanupPrompt.Close();
+        ResetCareerCleanup();
         _panel.Close();
         CloseMaterials();
         _openIdentity = null;

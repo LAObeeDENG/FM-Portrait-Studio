@@ -15,7 +15,7 @@ from package_uninstaller import build_uninstaller
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src'
 SCRIPTS = ROOT / 'tools/scripts'
-VERSION = '0.7.2'
+VERSION = '0.7.3'
 NATIVE = SRC / 'native/Mymod.FM27'
 INSTALLER = SRC / 'native/Mymod.Installer'
 PORTABLE = ROOT / 'local/tools/portable-python-3.13.17/python'

@@ -7,7 +7,9 @@
 
 停用头像插件时，工具先备份已有的 `BepInEx/LogOutput.log`，再移出头像插件 DLL，保留存档、照片、设置和其他插件。点“打开恢复目录”可在游戏目录的 `FM27-Portraits-Recovery` 中查看每次操作的备份和文件原路径。日志只留在本机。若文件被占用，请关闭占用程序后重试。
 
-工具只会停用已识别的 Doorstop 和 BepInEx 配置，并将原 `doorstop_config.ini` 备份到本次恢复目录。要恢复共享加载器，请退出 FM，确认要重新启用其他 BepInEx 插件，然后在支持恢复的工具中勾选“如果加载器已停用，同时恢复全部 BepInEx 插件”。
+工具识别 BepInEx be.760 和 be.793 随附的 x64 Doorstop。若无法确认 `winhttp.dll`、BepInEx 6 IL2CPP 入口或加载开关，工具会保留原配置。确认停用后，工具先将 `doorstop_config.ini` 备份到本次恢复目录，再将 `[General]` 下的 `enabled` 改为 `false`。
+
+要恢复共享加载器，请退出 FM，确认要重新启用其他 BepInEx 插件，然后在支持恢复的工具中勾选“如果加载器已停用，同时恢复全部 BepInEx 插件”。
 
 ## 构建与许可
 

@@ -478,6 +478,24 @@ class Store:
                 raise
             return candidate_id
 
+    def finish_candidate_folder(self, folder):
+        """Remove the redundant snapshot only after the deletion receipt is durable."""
+        deleted = self.data.get('deleted_candidates', {}).get(folder.name)
+        if not deleted or not folder.is_dir() or folder.resolve() != folder:
+            return
+        record = folder / 'record.json'
+        if record.is_file() and record.resolve() == record:
+            try:
+                snapshot = json.loads(record.read_text(encoding='utf-8'))
+            except ValueError:
+                return  # An unrecognised file is not ours to remove.
+            if (isinstance(snapshot, dict) and snapshot.get('id') == folder.name
+                    and snapshot.get('player_key') == deleted['player_key']
+                    and snapshot.get('request_id') == deleted['request_id']):
+                record.unlink()
+        if not any(folder.iterdir()):
+            folder.rmdir()
+
     def delete_candidate(self, key, candidate_id):
         with self.lock:
             deleted = self.data.get('deleted_candidates', {})
@@ -511,6 +529,7 @@ class Store:
             try:
                 for name in ('original.bin', 'portrait.png'):
                     (folder / name).unlink(missing_ok=True)
+                self.finish_candidate_folder(folder)
             except OSError as exc:
                 raise OSError('照片已从候选移除，文件暂时无法释放。请关闭占用图片的程序后重试。') from exc
             deleted = self.data['deleted_candidates'].copy()

@@ -79,6 +79,36 @@ class CareerCleanup:
             raise ValueError('头像目录配置无效，未清理游戏副本。')
         return graphics
 
+    def prune_empty_folders(self):
+        """FM needs the empty UID folders for refresh until its process has exited."""
+        graphics = self._graphics()
+        if graphics is None:
+            return
+        active = graphics / fm.PACK
+        inactive = graphics.parent / 'MymodPortraits-Inactive'
+        if not active.is_dir() or active.resolve() != active or inactive.resolve() != inactive:
+            return
+        with self.store.lock, fm._locked(active):
+            major = fm.game_major(graphics.parent.name)
+            owners = career_portraits._ownership(self.store.root / 'backups', graphics, major)
+            scopes = set()
+            for (uid, _), (context, _, _) in owners.items():
+                scope = inactive / career_portraits._scope(context)
+                if not fm._linked(scope):
+                    scopes.add(scope)
+                    self._remove_empty(scope / uid)
+                self._remove_empty(active / uid)
+            for scope in scopes:
+                self._remove_empty(scope)
+
+    @staticmethod
+    def _remove_empty(folder):
+        try:
+            if not fm._linked(folder) and folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        except OSError:
+            pass  # A busy or repopulated folder can wait for the next exit.
+
     def _file(self, entry, game_root=None):
         """Resolve only owned image locations, including persisted retry plans."""
         area, relative = (entry['area'], entry['path']) if isinstance(entry, dict) else entry
@@ -192,6 +222,12 @@ class CareerCleanup:
                 if receipt.get('status') in ('kept', 'deleted') and receipt.get('seen') == record.get('last_seen'):
                     continue
                 keys = self._keys(record)
+                # A career can be registered without the player ever opening the portrait tool.
+                if not keys and not receipt and not any(
+                    kit['save_context'] in (record['id'], *record['legacy_contexts'])
+                    for kit in self.store.data.get('team_kits', [])
+                ):
+                    continue
                 try:
                     self._eligible(record, keys)
                     plan = receipt if (receipt.get('status') == 'pending' and
@@ -263,6 +299,8 @@ class CareerCleanup:
         try:
             for path in paths:
                 path.unlink(missing_ok=True)
+            for folder in {p.parent for p in paths if p.parent.parent == self.store.root / 'candidates'}:
+                self.store.finish_candidate_folder(folder)
             for parent in {path.parent for entry, path in zip(receipt['files'], paths)
                            if entry['area'] == 'game' and entry['path'].startswith('MymodPortraits-Inactive/')}:
                 if parent.is_dir() and not any(parent.iterdir()):

@@ -174,7 +174,7 @@ namespace Mymod.Installer
                 if (String.Equals(item.Groups[1].Value, "target_assembly", StringComparison.OrdinalIgnoreCase))
                 {
                     if (known || !String.Equals(field.Value.Replace('/', '\\'), @"BepInEx\core\BepInEx.Unity.IL2CPP.dll", StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("无法确认是 FM27 测试包使用的 BepInEx 加载器，已停止操作。");
+                        throw new IOException("无法确认 BepInEx 加载入口，已停止操作。");
                     known = true;
                 }
                 else
@@ -185,7 +185,7 @@ namespace Mymod.Installer
                     length = field.Length;
                 }
             }
-            if (!known || offset < 0 || ini.IndexOf('\0') >= 0) throw new IOException("未找到测试包的 BepInEx 加载器配置与开关。");
+            if (!known || offset < 0 || ini.IndexOf('\0') >= 0) throw new IOException("未找到有效的 BepInEx 加载器配置与开关。");
             if (String.Equals(ini.Substring(offset, length), "false", StringComparison.OrdinalIgnoreCase)) return null;
             byte[] body = encoding.GetBytes(ini.Remove(offset, length).Insert(offset, "false"));
             byte[] result = new byte[prefix + body.Length];
@@ -201,17 +201,24 @@ namespace Mymod.Installer
             string host = Path.Combine(root, "BepInEx");
             string core = Path.Combine(host, "core");
             string proxy = Path.Combine(root, "winhttp.dll");
+            string entry = Path.Combine(core, "BepInEx.Unity.IL2CPP.dll");
             if (!CheckPath(proxy, false) || !CheckPath(host, true) || !CheckPath(core, true) ||
-                !CheckPath(Path.Combine(core, "BepInEx.Unity.IL2CPP.dll"), false))
-                throw new IOException("无法确认 FM27 测试包使用的加载器文件，已停止操作。");
+                !CheckPath(entry, false))
+                throw new IOException("无法确认 BepInEx 加载器文件，已停止操作。");
             using (var hash = SHA256.Create())
             using (var input = File.OpenRead(proxy))
             {
-                // Both test2 and test3 ship this Unity Doorstop proxy. This does not imply ownership.
+                // Official x64 Doorstop proxies in be.760 and be.793, as in install_test_release.ps1.
                 string digest = BitConverter.ToString(hash.ComputeHash(input)).Replace("-", "");
-                if (!String.Equals(digest, "8c6cdbc38836dee87e3368f5de1994d7c0ccebf29e4ce7aba3c0981f9375412c", StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("winhttp.dll 与测试包的加载器不符，已停止操作。");
+                if (digest != "8C6CDBC38836DEE87E3368F5DE1994D7C0CCEBF29E4CE7ABA3C0981F9375412C" &&
+                    digest != "0F39399EBA05DEA9419781187AE2A6B0555AFCDF1859F1319B6213BE7729013B")
+                    throw new IOException("无法识别 winhttp.dll，已保留加载器配置。");
             }
+            System.Reflection.AssemblyName assembly;
+            try { assembly = System.Reflection.AssemblyName.GetAssemblyName(entry); }
+            catch (BadImageFormatException ex) { throw new IOException("无法读取 BepInEx 加载入口，已保留加载器配置。", ex); }
+            if (assembly.Name != "BepInEx.Unity.IL2CPP" || assembly.Version != new Version(6, 0, 0, 0))
+                throw new IOException("无法确认 BepInEx 6 IL2CPP 加载入口，已保留加载器配置。");
             string config = Path.Combine(root, "doorstop_config.ini");
             if (!CheckPath(config, false)) throw new IOException("未找到 doorstop_config.ini。");
             byte[] original = File.ReadAllBytes(config);

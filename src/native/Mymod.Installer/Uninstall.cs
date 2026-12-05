@@ -163,6 +163,71 @@ namespace Mymod.Installer
             }
         }
 
+        // Check after removing our own plugin. Even an unknown non-DLL file or a link
+        // may belong to a different mod, so only empty directory trees are safe.
+        static bool EmptyPluginTree(string path)
+        {
+            if (!Regular(path,true)) return true;
+            var pending=new Stack<string>();
+            pending.Push(path);
+            while (pending.Count!=0)
+                foreach (string entry in Directory.EnumerateFileSystemEntries(pending.Pop()))
+                {
+                    if ((File.GetAttributes(entry) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+                        return false;
+                    pending.Push(entry);
+                }
+            return true;
+        }
+
+        static bool Original(string path,string hash)
+        {
+            return Regular(path,false) && Equal.Equals(Digest(path),hash);
+        }
+
+        static bool ArchiveOwnedLoader(string game,string backup)
+        {
+            // Only the original be.760 distribution is eligible. A matching proxy
+            // alone is also common in shared installations and proves no ownership.
+            const string proxyHash="8c6cdbc38836dee87e3368f5de1994d7c0ccebf29e4ce7aba3c0981f9375412c";
+            string owner=Child(game,@"BepInEx\config\local.mymod.fm27.host-owner");
+            string proxy=Child(game,"winhttp.dll");
+            if (!Regular(owner,false) || new FileInfo(owner).Length>4096) return false;
+            string[] lines=File.ReadAllLines(owner);
+            if (lines.Length!=3 || lines[0]!="FM-Portrait-Studio-host-v1" || !Equal.Equals(lines[1],game) ||
+                !Equal.Equals(lines[2],proxyHash) ||
+                !Original(Child(game,"doorstop_config.ini"),"7daebb02054747faee66c875a778e0e8d54dad24dd460e1fb69aa31378d9ea8f") ||
+                !Original(Child(game,@"BepInEx\core\BepInEx.Core.dll"),"2140016880411b956956b7af86777d306a79204e0115c1f63ac7c8b06cee6501") ||
+                !Original(Child(game,@"BepInEx\core\BepInEx.Unity.IL2CPP.dll"),"7c559639cc21d67a0ee1142b19b3465eb9597fc4991284893920ee5ec9fefebd") ||
+                !EmptyPluginTree(Child(game,@"BepInEx\plugins")) || !EmptyPluginTree(Child(game,@"BepInEx\patchers")) ||
+                !Original(proxy,proxyHash) || Regular(backup,false)) return false;
+
+            string directory=Path.GetDirectoryName(backup);
+            Directory.CreateDirectory(directory);
+            if (!Regular(directory,true)) return false;
+            Closed();
+            File.Move(proxy,backup);
+            return true;
+        }
+
+        static void RestoreStartup(string game,Action<string> report)
+        {
+            // Loader cleanup is optional. A locked file, junction or missing evidence
+            // must leave the loader untouched without failing the completed uninstall.
+            try
+            {
+                string backup=Child(game,@"FM27-Portraits-Recovery\影像室加载器\winhttp.dll.disabled");
+                if (ArchiveOwnedLoader(game,backup))
+                {
+                    report("已停用影像室独用的加载器。启动文件备份：" + backup);
+                    return;
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            report("未改动加载器。若仍闪退，请退出 FM，打开完整包中的“安全停用头像工具.exe”，点“仍闪退：停用加载器”。这会暂停全部 BepInEx 插件。");
+        }
+
         static FileStream LockLocal(string runtime)
         {
             string local = Child(runtime, "local");
@@ -571,8 +636,9 @@ namespace Mymod.Installer
             }
             File.Delete(Child(savedRuntime,Marker));
             File.Delete(witness);
-            report("卸载完成。公共 BepInEx、其他插件和存档保留。");
+            report("卸载完成。其他插件和存档已保留。");
             report((erasePersonal ? "手动导出及其他保留文件：" : "个人资料和其他保留文件：") + archive);
+            RestoreStartup(game,report);
         }
 
         static bool KnownFile(string root,string file)
@@ -665,6 +731,7 @@ namespace Mymod.Installer
             string confirm = erasePersonal
                 ? "确认卸载影像室并删除其个人资料？此项会删除照片、API Key 和历史记录。"
                 : "确认卸载影像室？照片、API Key 和历史记录将保留。";
+            confirm += Environment.NewLine + "确认由影像室独用的加载器将备份并停用，共享加载器保持不变。";
             if (MessageBox.Show(this, confirm, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             working = true;

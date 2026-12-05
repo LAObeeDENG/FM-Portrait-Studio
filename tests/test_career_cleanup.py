@@ -50,6 +50,34 @@ class CareerCleanupTests(unittest.TestCase):
         candidate = self.store.save_candidate(request['id'], 'test.png', self.image(colour))
         return record, player, candidate, save
 
+    def test_exit_prunes_only_known_empty_folders_and_allows_reactivation(self):
+        _, player, candidate, _ = self.career('A')
+        self.store.apply_game(player['key'], candidate, {**player, 'portrait_target_id': 'r-123'}, self.graphics)
+        active = self.graphics / 'MymodPortraits'
+        inactive = self.graphics.parent / 'MymodPortraits-Inactive'
+        backups = self.store.root / 'backups'
+        switch_career_portraits(self.graphics, backups, game_version='FM27', career_key=None)
+        scope = next(inactive.iterdir())
+        (active / 'r-456').mkdir()
+        (inactive / ('a' * 32)).mkdir()
+        self.cleanup.prune_empty_folders()
+        self.assertFalse((active / 'r-123').exists())
+        self.assertTrue((active / 'r-456').is_dir())
+        self.assertTrue((inactive / ('a' * 32)).is_dir())
+        self.assertTrue((scope / 'r-123/portrait.png').is_file())
+        switch_career_portraits(self.graphics, backups, game_version='FM27', career_key='A')
+        self.cleanup.prune_empty_folders()
+        self.assertFalse(scope.exists())
+        self.assertTrue((active / 'r-123/config.xml').is_file())
+        self.assertTrue((active / '.portrait.lock').is_file())
+
+    def test_empty_career_does_not_rescan_graphics_on_each_panel_open(self):
+        self.runtime.records.append({'id': 'unused', 'game_version': 'FM27', 'legacy_contexts': [],
+                                     'observed_paths': [str(self.root / 'unused.fm')]})
+        with patch('mymod.career_portraits._ownership') as scan:
+            self.assertEqual(self.cleanup.pending()['items'], [])
+            scan.assert_not_called()
+
     def test_all_registered_copies_and_keep_decision(self):
         record, player, candidate, save = self.career('A')
         copy = self.root / 'renamed.fm'
@@ -110,8 +138,7 @@ class CareerCleanupTests(unittest.TestCase):
         self.assertEqual(active_image.read_bytes(), active_before)
         self.assertTrue(self.store.image_path(other_id).exists())
         for cid in (candidate, newer):
-            self.assertFalse((self.store.root / 'candidates' / cid / 'portrait.png').exists())
-            self.assertTrue((self.store.root / 'candidates' / cid / 'record.json').exists())
+            self.assertFalse((self.store.root / 'candidates' / cid).exists())
         self.assertFalse((self.store.root / kit).exists())
         self.assertFalse((self.store.root / original).exists())
         self.assertNotIn(player['key'], self.store.data['accepted'])
@@ -163,6 +190,24 @@ class CareerCleanupTests(unittest.TestCase):
         self.cleanup.decide('A', 'keep')
         CareerCleanup(self.store, self.runtime, self.jobs)
         self.assertEqual(image.read_bytes(), b'replaced after failure')
+
+    def test_busy_candidate_record_is_retried_after_photos_are_gone(self):
+        _, _, cid, save = self.career('A')
+        save.unlink()
+        folder = self.store.image_path(cid).parent
+        unlink = Path.unlink
+
+        def occupied(path, *args, **kwargs):
+            if path == folder / 'record.json':
+                raise PermissionError('record open')
+            return unlink(path, *args, **kwargs)
+
+        with patch.object(Path, 'unlink', occupied), self.assertRaises(OSError):
+            self.cleanup.decide('A', 'delete')
+        self.assertEqual([p.name for p in folder.iterdir()], ['record.json'])
+        CareerCleanup(self.store, self.runtime, self.jobs)
+        self.assertFalse(folder.exists())
+        self.assertEqual(self.store.data['career_photo_cleanup']['A']['status'], 'deleted')
 
     def test_kept_interrupted_plan_is_rebuilt_after_career_returns(self):
         record, player, candidate, save = self.career('A')

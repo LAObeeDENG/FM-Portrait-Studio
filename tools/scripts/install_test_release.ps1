@@ -19,6 +19,8 @@ $pythonw = Join-Path $runtime 'python\pythonw.exe'
 $settings = Join-Path $runtime 'local\native-settings.json'
 $marker = Join-Path $siRoot '.fm27-portrait-test-installing'
 $updateMarker = Join-Path $siRoot '.fm27-portrait-update.json'
+$ownerPath = Join-Path $gameRoot 'BepInEx\config\local.mymod.fm27.host-owner'
+$parkedProxy = Join-Path $gameRoot 'FM27-Portraits-Recovery\影像室加载器\winhttp.dll.disabled'
 
 function Stream-Sha256([IO.Stream]$Reader) {
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -90,9 +92,103 @@ function Get-HostAssembly([string]$Name) {
     return $assembly.Version
 }
 
-function Assert-FriendHost {
+function Test-OtherPlugins {
+    foreach ($name in 'plugins','patchers') {
+        $folder = Join-Path $gameRoot "BepInEx\$name"
+        if (!(Test-UpdatePath $folder $true)) { continue }
+        foreach ($file in Get-ChildItem -LiteralPath $folder -Recurse -Force) {
+            if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                (!$file.PSIsContainer -and $file.FullName -ne $dllPath)) { return $true }
+        }
+    }
+    return $false
+}
+
+function Test-StockHost {
+    foreach ($file in 'doorstop_config.ini','BepInEx/core/BepInEx.Core.dll','BepInEx/core/BepInEx.Unity.IL2CPP.dll') {
+        $path = Join-Path $gameRoot $file
+        if (!(Test-UpdatePath $path $false) -or (File-Sha256 $path) -ne $hashByPath["host/$file"]) { return $false }
+    }
+    return $true
+}
+
+# be.760 reuses a ZIP by name, even if a previous download was interrupted.
+# Fetch before the first installation writes anything, and never execute downloaded code here.
+function Get-UnityCache([bool]$NewHost) {
+    $stale = $null
+    if (!$NewHost) {
+        $core = Join-Path $gameRoot 'BepInEx\interop\UnityEngine.CoreModule.dll'
+        if ((Test-UpdatePath $core $false) -or !(Test-StockHost) -or (Test-OtherPlugins)) { return }
+        if (!$restoreProxy -and (File-Sha256 (Join-Path $gameRoot 'winhttp.dll')) -ne $hashByPath['host/winhttp.dll']) { return }
+    }
+    $unity = Join-Path $gameRoot 'UnityPlayer.dll'
+    if (!(Test-UpdatePath $unity $false)) { throw '游戏缺少 UnityPlayer.dll，请先在 Steam 验证游戏文件。' }
+    $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($unity).FileVersion
+    if ($version -notmatch '^6000\.3\.18(?:\.|$)') {
+        if ($NewHost) { throw '当前 Unity 版本尚未验证，未启用加载器。请核对 FM 版本。' }
+        return
+    }
+    $cache = Join-Path $gameRoot 'BepInEx\unity-libs\6000.3.18.zip'
+    $expected = 'E84BEDD41486A682CF3482E7DD029ECA950F733B0F193C7D4581EAB875ADCC9E'
+    if (!$NewHost) {
+        $cfg = Join-Path $gameRoot 'BepInEx\config\BepInEx.cfg'
+        if (Test-UpdatePath $cfg $false) {
+            $options = Get-UpdateIni $cfg 'IL2CPP'
+            if (($options.ContainsKey('UnityBaseLibrariesSource') -and $options.UnityBaseLibrariesSource -ne 'https://unity.bepinex.dev/libraries/{VERSION}.zip') -or
+                ($options.IL2CPPInteropAssembliesPath -and $options.IL2CPPInteropAssembliesPath -ne '{BepInEx}') -or
+                $options.UpdateInteropAssemblies -eq 'false') { return }
+        }
+        # An otherwise matching hash can suppress regeneration even when CoreModule is gone.
+        $stampPath = Join-Path $gameRoot 'BepInEx\interop\assembly-hash.txt'
+        if (Test-UpdatePath $stampPath $false) { $stale = $stampPath }
+    }
+    $before = if (Test-UpdatePath $cache $false) { File-Sha256 $cache }
+    if ($before -eq $expected) {
+        if ($stale) { return @{ Stale=$stale } }
+        return
+    }
+    Write-Host '正在从 BepInEx 下载并核对 Unity 基础库（约 3 MB）…'
+    Add-Type -AssemblyName System.Net.Http
+    $client = New-Object Net.Http.HttpClient
+    $client.Timeout = [TimeSpan]::FromSeconds(35)
+    $client.MaxResponseContentBufferSize = 8MB
+    $url = 'https://unity.bepinex.dev/libraries/6000.3.18.zip'
+    try {
+        $bytes = $client.GetByteArrayAsync($url).GetAwaiter().GetResult()
+        $reader = [IO.MemoryStream]::new($bytes, $false)
+        try { $digest = Stream-Sha256 $reader } finally { $reader.Dispose() }
+        if ($digest -ne $expected) { throw '下载内容未通过校验' }
+    } catch {
+        throw 'Unity 基础库下载或校验失败。请检查网络后重试安装。若原来已无法启动，请用包内的安全停用工具。'
+    } finally { $client.Dispose() }
+    return @{ Path=$cache; Bytes=$bytes; Before=$before; Stale=$stale }
+}
+
+function Save-UnityCache($Cache) {
+    if (!$Cache) { return }
+    Assert-UpdateClosed
+    $path = $Cache.Path
+    if ($path -and !$Cache.Before) {
+        $null = Test-UpdatePath $path $false
+        Publish-NewFile $path $Cache.Bytes
+    } elseif ($path) {
+        if (!(Test-UpdatePath $path $false) -or (File-Sha256 $path) -ne $Cache.Before) { throw '基础库已变化，请重新检查。' }
+        $temp = $path + '.' + [Guid]::NewGuid().ToString('N')
+        Publish-NewFile $temp $Cache.Bytes
+        try { [IO.File]::Replace($temp, $path, ($temp + '.bak')) }
+        finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+        Write-Host '已备份并修复旧的 Unity 基础库缓存。'
+    }
+    if ($Cache.Stale -and (Test-UpdatePath $Cache.Stale $false) -and
+        !(Test-UpdatePath (Join-Path $gameRoot 'BepInEx\interop\UnityEngine.CoreModule.dll') $false)) {
+        [IO.File]::Move($Cache.Stale, ($Cache.Stale + '.' + [Guid]::NewGuid().ToString('N') + '.bak'))
+        Write-Host '已备份失效的接口记录，下次启动 FM 时将重新生成接口。'
+    }
+}
+
+function Assert-FriendHost([string]$ProxyPath) {
     $doorstop = Join-Path $gameRoot 'doorstop_config.ini'
-    $proxy = Join-Path $gameRoot 'winhttp.dll'
+    $proxy = if ($ProxyPath) { $ProxyPath } else { Join-Path $gameRoot 'winhttp.dll' }
     $build = $null
     foreach ($name in 'BepInEx.Core','BepInEx.Unity.IL2CPP','BepInEx.Unity.Common','BepInEx.Preloader.Core') {
         $version = Get-HostAssembly $name
@@ -172,6 +268,8 @@ if (!$retry -and ((Test-Path -LiteralPath $updateMarker) -or (Test-Path -Literal
 }
 $proxy = Join-Path $gameRoot 'winhttp.dll'
 $doorstop = Join-Path $gameRoot 'doorstop_config.ini'
+$ownerText = "FM-Portrait-Studio-host-v1`n$gameRoot`n" + $hashByPath['host/winhttp.dll']
+$restoreProxy = $false
 $installHost = if ($retry) { $prior.EndsWith("`nnew") } else {
     !((Test-Path -LiteralPath (Join-Path $gameRoot 'BepInEx')) -or
         (Test-Path -LiteralPath $proxy) -or (Test-Path -LiteralPath $doorstop))
@@ -184,7 +282,12 @@ if ($installHost) {
         }
     }
 } else {
-    Assert-FriendHost
+    if (!(Test-UpdatePath $proxy $false) -and (Test-UpdatePath $parkedProxy $false) -and
+        (Test-UpdatePath $ownerPath $false) -and [IO.File]::ReadAllText($ownerPath) -eq $ownerText -and
+        (File-Sha256 $parkedProxy) -eq $hashByPath['host/winhttp.dll'] -and (Test-StockHost) -and !(Test-OtherPlugins)) {
+        Assert-FriendHost $parkedProxy
+        $restoreProxy = $true
+    } else { Assert-FriendHost }
 }
 
 $plugins = Join-Path $gameRoot 'BepInEx\plugins'
@@ -210,6 +313,7 @@ if ((Test-Path -LiteralPath $runtime) -and !$retry) {
 $configs = [ordered]@{}
 $configs[$settings] = [ordered]@{enabled=$true; graphics_dir=$graphics} | ConvertTo-Json
 $configs[$cfgPath] = "[Helper]`r`nProjectRoot = $runtime`r`nPythonExecutable = $pythonw`r`n"
+if ($installHost) { $configs[$ownerPath] = $ownerText }
 $hostConfig = Join-Path $gameRoot 'BepInEx\config\BepInEx.cfg'
 if ($installHost -and !(Test-Path -LiteralPath $hostConfig)) {
     $configs[$hostConfig] = "[Logging.Console]`r`nEnabled = false`r`n"
@@ -237,7 +341,10 @@ if (!$Install) {
     return
 }
 if ([Diagnostics.Process]::GetProcessesByName('fm').Count) { throw '游戏正在运行。请先保存并正常退出 FM，再点安装。' }
+# Older uninstallers could leave a stock loader and a partial ZIP without a plugin.
+$unityCache = Get-UnityCache $installHost
 if ($published) {
+    Save-UnityCache $unityCache
     [IO.File]::Delete($marker)
     Write-Host '已核对插件、后台和配置，完成上次安装收尾。'
     return
@@ -260,10 +367,12 @@ if ($LASTEXITCODE -ne 0) { throw '后台模块或图片、存档依赖未能加�
 if ($installHost) {
     Write-Host '正在准备游戏插件组件…'
     foreach ($relative in $hostFiles) {
+        if ($relative -eq 'winhttp.dll') { continue }
         $to = Join-Path $gameRoot $relative
         if (!(Test-Path -LiteralPath $to)) { Publish-PackFile "host/$relative" $to }
     }
 }
+Save-UnityCache $unityCache
 foreach ($path in $configs.Keys) {
     if ($retry -and [IO.File]::Exists($path)) {
         if ([IO.File]::ReadAllText($path) -cne $configs[$path]) { throw "已有不同配置，已保留：$path" }
@@ -271,10 +380,19 @@ foreach ($path in $configs.Keys) {
     }
     Publish-NewFile $path ([Text.Encoding]::UTF8.GetBytes($configs[$path]))
 }
+Assert-UpdateClosed
+if ($installHost -and !(Test-Path -LiteralPath $proxy)) {
+    Publish-PackFile 'host/winhttp.dll' $proxy
+} elseif ($restoreProxy) {
+    if ((Test-OtherPlugins) -or !(Test-StockHost) -or (File-Sha256 $parkedProxy) -ne $hashByPath['host/winhttp.dll']) {
+        throw '加载器状态已变化，保留停用状态。请重新核对。'
+    }
+    [IO.File]::Move($parkedProxy, $proxy)
+}
 Publish-PackFile 'plugin/Mymod.FM27.dll' $dllPath
 [IO.File]::Delete($marker)
 Write-Host '安装完成。正常从 Steam 启动 FM，载入生涯后在球员页面打开“生成头像”。'
-Write-Host '第一次启动会自动准备游戏接口，可能联网并多等待一会儿；无需另装 Python 或手动下载组件。'
+Write-Host '首次启动仍需生成游戏接口，请耐心等待。'
 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem

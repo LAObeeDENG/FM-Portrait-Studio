@@ -117,7 +117,6 @@ public sealed partial class Plugin
         CloseWork();
         LeavePage();
         _nextPageCheck = 0;
-        ResetCareerCleanup();
         _loadId = Guid.NewGuid().ToString("N");
         _load = load;
         _worldScene = null;
@@ -233,7 +232,6 @@ public sealed partial class Plugin
                     _careerId = response.CareerId;
                     _snapshotId = response.SnapshotId;
                     if (CurrentLocalFile is string local) CareerSave.Baseline(_loadId, local);
-                    CheckCareerCleanup();
                 }
                 if (changed) Log.LogInfo($"Career {_loadId} {_careerState} ({_activeSave}): {_careerMessage}");
                 bool clearUnknown = _careerState == "loading" && _load == null;

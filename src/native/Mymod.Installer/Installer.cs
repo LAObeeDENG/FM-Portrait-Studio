@@ -65,7 +65,7 @@ namespace Mymod.Installer
 
     internal sealed class InstallerForm : Form
     {
-        private const string ReadyMessage = "确认目录后会自动安装或更新，保留已有照片和配置。";
+        private const string ReadyMessage = "安装或更新时会检查启动组件，保留已有照片和配置。";
         private readonly TextBox folder = new TextBox();
         private readonly TextBox output = new TextBox();
         private readonly Label status = new Label();
@@ -86,7 +86,7 @@ namespace Mymod.Installer
             ClientSize = new Size(520, 330);
 
             AddLabel("FM27 球员影像室", 22, 18, 476, 33).Font = new Font(Font.FontFamily, 16, FontStyle.Bold);
-            AddLabel("0.7.2  ·  Windows / Steam 27.1.1.2511875", 23, 54, 476, 24).ForeColor = SystemColors.GrayText;
+            AddLabel("0.7.3  ·  Windows / Steam 27.1.1.2511875", 23, 54, 476, 24).ForeColor = SystemColors.GrayText;
             AddLabel("游戏安装目录", 23, 92, 476, 24);
             folder.SetBounds(23, 120, 390, 30);
             folder.AccessibleName = "游戏安装目录";

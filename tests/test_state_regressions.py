@@ -68,8 +68,23 @@ class SavedPortraitTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             restored.image_path(cid)
         restored.retry_candidate_deletions()
-        self.assertEqual({p.name for p in folder.iterdir()}, {'record.json'})
+        self.assertFalse(folder.exists())
         self.assertNotIn('cleanup_pending', restored.data['deleted_candidates'][cid])
+
+    def test_delete_preserves_unrelated_files_and_history(self):
+        cid = self.store.save_candidate(self.request['id'], 'spare.png', self.content)
+        folder = self.store.image_path(cid).parent
+        (folder / 'notes.txt').write_text('keep', encoding='utf8')
+        self.store.delete_candidate('demo-a', cid)
+        self.assertEqual([p.name for p in folder.iterdir()], ['notes.txt'])
+        self.assertEqual(self.store.data['requests'][-1]['id'], self.request['id'])
+
+    def test_delete_preserves_replaced_record(self):
+        cid = self.store.save_candidate(self.request['id'], 'spare.png', self.content)
+        record = self.store.image_path(cid).parent / 'record.json'
+        record.write_text('{"id":"other"}', encoding='utf8')
+        self.store.delete_candidate('demo-a', cid)
+        self.assertEqual(record.read_text(encoding='utf8'), '{"id":"other"}')
 
     def test_failed_candidate_commit_removes_only_incomplete_candidate_folder(self):
         previous_contents = self.store.image_path(self.accepted_id).read_bytes()

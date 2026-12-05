@@ -32,7 +32,7 @@ class SubmissionUnknown(ApiError):
     """The provider may have accepted this submission; do not post it again."""
 
 
-def _rejection(body, status=None):
+def _rejection(body, status=None, *, modelscope=False):
     """Translate specific provider errors; remote text may contain credentials or input images."""
     if not isinstance(body, dict):
         body = {}
@@ -48,8 +48,16 @@ def _rejection(body, status=None):
     if codes & {'insufficient_quota', 'quota_exceeded', 'insufficient_balance', 'billing_hard_limit_reached'} or any(
             term in message for term in ('insufficient quota', 'insufficient balance', 'quota exceeded', '余额不足', '额度不足')):
         return '服务额度或余额不足，请在服务商处核对。'
-    if status in (401, 403) or codes & {'invalid_api_key', 'authentication_error', 'permission_denied'}:
-        return '凭据无效或没有该模型的访问权限，请核对密钥和模型权限。'
+    if modelscope and any(term in message for term in ('via email verification', 'verify your email', '请先验证邮箱', '请先完成邮箱验证')):
+        return '请先完成魔搭邮箱验证。'
+    if status == 401 or codes & {'invalid_api_key', 'authentication_error'}:
+        if modelscope:
+            return '认证失败，请核对魔搭 API Key、邮箱验证和阿里云实名绑定。'
+        return '认证失败，请检查 API Key 是否正确、有效。'
+    if status == 403 or 'permission_denied' in codes:
+        if modelscope:
+            return '访问被拒绝，请检查魔搭邮箱验证、令牌和模型权限。'
+        return '访问被拒绝，请检查 API Key 和模型访问权限。'
     if status == 429 or codes & {'rate_limit_exceeded', 'rate_limit_error', 'too_many_requests'}:
         return '服务请求过于频繁，请稍后再试。'
     if codes & {'too_many_images', 'too_many_reference_images', 'too_many_input_images'} or re.search(
@@ -204,7 +212,9 @@ class ImageAdapter:
             raise ApiError('图片服务凭据未配置或格式无效。')
         proxies = None if connection.get('use_system_proxy', True) else {}
         self.api_http = build_opener(_Redirects(), ProxyHandler(proxies))
-        self.local_http = urlsplit(self.base).scheme == 'http'
+        address = urlsplit(self.base)
+        self.modelscope = address.hostname == 'api-inference.modelscope.cn'
+        self.local_http = address.scheme == 'http'
         self.media_http = build_opener(_Redirects(download=True, allow_local_http=self.local_http), ProxyHandler(proxies))
 
     def _api(self, endpoint, *, data=None, headers=None):
@@ -226,7 +236,9 @@ class ImageAdapter:
             with exc:
                 if submitting and (code >= 500 or code == 408 or 300 <= code < 400):
                     raise SubmissionUnknown(f'图片提交结果未确认（HTTP {code}），请核对服务任务。') from None
-                raise ApiError(f'HTTP {code}：' + _rejection(_error_body(exc), code)) from None
+                reason = _rejection(_error_body(exc), code, modelscope=self.modelscope)
+                stage = '提交' if submitting else '查询'
+                raise ApiError(f'{stage}（HTTP {code}）：{reason}') from None
         except (OSError, HTTPException) as exc:
             reason = exc.reason if isinstance(exc, URLError) else exc
             if isinstance(reason, ssl.SSLError):
@@ -286,7 +298,7 @@ class ImageAdapter:
                 return {'status': 'succeeded', 'images': [{'url': images[0]}]}
             raise ApiError('图片任务已完成，但未返回可下载的结果。')
         if status == 'FAILED':
-            return {'status': 'failed', 'error': _rejection(result)}
+            return {'status': 'failed', 'error': _rejection(result, modelscope=self.modelscope)}
         if status in ('CANCELED', 'CANCELLED'):
             return {'status': 'failed', 'error': '服务商已取消本次图片任务。'}
         if not isinstance(status, str) or not status.strip():

@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler
 
 from mymod.image_api import ApiError, SubmissionUnknown, create_adapter, validate_parameters
@@ -199,10 +199,44 @@ class ImageApiTests(unittest.TestCase):
                     provider.download(image)
                 self.assertNotIn('YES', str(caught.exception))
 
+    def test_auth_messages_identify_stage_and_only_advise_modelscope_accounts_on_official_host(self):
+        for protocol, host, official in (
+            ('modelscope_images', 'api-inference.modelscope.cn', True),
+            ('modelscope_images', 'api-inference.modelscope.cn.example.org', False),
+            ('openai_images', 'api.openai.com', False),
+        ):
+            adapter = connection(protocol, 'https://' + host)
+            for status in (401, 403):
+                error = HTTPError('', status, '', {}, BytesIO(b'{"message":"private"}'))
+                with self.subTest(host=host, status=status), patch.object(adapter.api_http, 'open', side_effect=error) as send:
+                    query = status == 403 and protocol == 'modelscope_images'
+                    with self.assertRaises(ApiError) as caught:
+                        if query:
+                            adapter.poll('job-1')
+                        else:
+                            adapter.submit(self.text, 'sample-model')
+                    message = str(caught.exception)
+                    self.assertIn('查询' if query else '提交', message)
+                    self.assertIn('认证失败' if status == 401 else '访问被拒绝', message)
+                    self.assertEqual('邮箱' in message, official)
+                    self.assertEqual('实名' in message, official and status == 401)
+                    self.assertNotIn('private', message)
+                    send.assert_called_once()
+
+    def test_modelscope_explicit_email_requirement(self):
+        adapter = connection('modelscope_images', 'https://api-inference.modelscope.cn')
+        body = b'{"message":"Please complete your profile via email verification. private"}'
+        error = HTTPError('', 403, '', {}, BytesIO(body))
+        with patch.object(adapter.api_http, 'open', side_effect=error), self.assertRaises(ApiError) as caught:
+            adapter.submit(self.text, 'sample-model')
+        self.assertIn('请先完成魔搭邮箱验证', str(caught.exception))
+        self.assertNotIn('private', str(caught.exception))
+
     def test_safe_rejection_reasons_for_submit_and_remote_task(self):
         private = 'example-private-token https://private.invalid/a?key=secret'
         cases = [
-            (401, {}, '凭据'), (403, {}, '权限'), (429, {}, '频繁'),
+            (401, {}, 'API Key'), (403, {}, '权限'), (429, {}, '频繁'),
+            (403, {'code': 'insufficient_quota'}, '额度'),
             (429, {'code': 'insufficient_quota'}, '额度'),
             (400, {'message': 'This model does not support reference images.'}, '不接受参考图'),
             (422, {'code': 'unsupported_parameter', 'param': 'image_url'}, '不接受参考图'),
