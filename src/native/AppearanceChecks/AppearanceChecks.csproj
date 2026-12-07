@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Mymod.FM27/AppearanceValues.cs" Link="AppearanceValues.cs" />
+    <Compile Include="../Mymod.FM27/PlayerId.cs" Link="PlayerId.cs" />
     <Compile Include="../Mymod.FM27/PortraitPng.cs" Link="PortraitPng.cs" />
   </ItemGroup>
 </Project>

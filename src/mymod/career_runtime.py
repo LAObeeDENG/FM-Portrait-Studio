@@ -144,6 +144,19 @@ class CareerRuntime:
                 contexts.setdefault(player['save_context'], {})[witness[0]] = witness[1]
         return contexts
 
+    def verify_reload(self, session_id, load_id, save_path, load_name):
+        from .careers import matches_loaded_world
+        path = Path(save_path)
+        with self.store.lock:
+            self._require_load(session_id, load_id)
+            if (self.current['status'] != 'loading' or not path.is_absolute() or path.name != load_name
+                    or path.suffix.lower() != '.fm' or not any(
+                        path == Path(p) for record in self.records for p in registered_paths(record))):
+                return False
+        matches = matches_loaded_world(path)
+        with self.store.lock:
+            return matches and self._token() == (session_id, load_id) and self.current['status'] == 'loading'
+
     def resolve(self, session_id, load_id, save_path, load_name):
         with self.store.lock:
             self._require_load(session_id, load_id)

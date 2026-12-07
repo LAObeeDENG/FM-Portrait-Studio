@@ -319,6 +319,6 @@ function Update-FriendInstall {
             try { Undo-Update } catch { throw "更新未完成，恢复记录已保留。请正常退出游戏，解决文件占用后再运行。$($_.Exception.Message)" }
             throw "更新未完成，已恢复原程序。$reason"
         }
-        Write-Host "更新完成。原程序备份在 $folder 。可从 Steam 启动 FM。"
+        Write-Host "更新完成。原程序备份在 $folder 。可正常启动 FM。"
     } finally { if ($lock) { $lock.Dispose() } }
 }

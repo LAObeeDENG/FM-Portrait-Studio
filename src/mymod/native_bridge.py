@@ -162,7 +162,7 @@ class NativeBridge:
     def portraits(self, player_key: str, view_id: str) -> dict:
         fields = ("id", "style", "image_url", "created_at", "request_id")
         with self.store.lock:
-            self._view({'view_id': view_id, 'player_key': player_key})
+            _, view = self._view({'view_id': view_id, 'player_key': player_key})
             data = self.store.data
             candidates = [{field: candidate[field] for field in fields}
                           for candidate in data["candidates"] if candidate["player_key"] == player_key]
@@ -170,10 +170,12 @@ class NativeBridge:
             accepted = next((candidate for candidate in candidates if candidate["id"] == accepted_id), None)
             reference_url = accepted["image_url"] if accepted and self.store.image_path(accepted_id).is_file() else None
             applied = deepcopy(data.get('game_applied', {}).get(player_key))
-            original_active = bool(applied and applied.get('mode') == 'original' and applied['refresh_status'] == 'completed')
+            refreshed = bool(applied and applied['refresh_status'] == 'completed')
+            original_active = refreshed and applied.get('mode') == 'original'
+            current = refreshed and applied['portrait_target_id'] == view.get('portrait_target_id')
         return {"view_id": view_id, "player_key": player_key, "candidates": candidates,
                 "accepted_id": accepted["id"] if accepted else None, "reference_url": reference_url,
-                'applied_candidate_id': applied['candidate_id'] if applied and applied['refresh_status'] == 'completed' else None,
+                'applied_candidate_id': applied['candidate_id'] if current else None,
                 'can_restore_original': bool(applied and not original_active), 'original_active': original_active,
                 'application': applied}
 
@@ -296,13 +298,14 @@ class NativeBridge:
         if not config.get('enabled'):
             raise ValueError('本机头像目录尚未启用。')
         with self.store.lock:
-            self._view(body)
+            _, view = self._view(body)
             if not self.careers and config.get('save_context') != view['save_context']:
                 raise ValueError('当前存档未启用头像应用，请先核对存档配置。')
             if original:
                 result = self.store.restore_game(view['player_key'], view, Path(config['graphics_dir']))
             else:
-                result = self.store.apply_game(view['player_key'], body.get('candidate_id'), view, Path(config['graphics_dir']))
+                result = self.store.apply_game(view['player_key'], body.get('candidate_id'), view,
+                                               Path(config['graphics_dir']))
         return {**result, 'view_id': view_id, 'player_key': view['player_key']}
 
     def career(self, action, body):
@@ -313,9 +316,11 @@ class NativeBridge:
                 if not self.careers.current or (session, load) != self.careers._token():
                     self.views.clear()
                 return self.careers.begin(session, load, body.get('game_version'))
-        if action == 'resolve':
+        if action in ('resolve', 'verify-reload'):
             if not all(isinstance(body.get(key), str) and body[key].strip() for key in ('save_path', 'load_name')):
                 raise ValueError('实际载入名称或存档路径缺失。')
+            if action == 'verify-reload':
+                return {'matches': self.careers.verify_reload(session, load, body['save_path'], body['load_name'])}
             return self.careers.resolve(session, load, body['save_path'], body['load_name'])
         if action == 'status':
             return self.careers.status(session, load)

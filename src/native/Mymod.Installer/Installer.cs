@@ -83,10 +83,10 @@ namespace Mymod.Installer
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
-            ClientSize = new Size(520, 330);
+            ClientSize = new Size(520, 374);
 
             AddLabel("FM27 球员影像室", 22, 18, 476, 33).Font = new Font(Font.FontFamily, 16, FontStyle.Bold);
-            AddLabel("0.7.3  ·  Windows / Steam 27.1.1.2511875", 23, 54, 476, 24).ForeColor = SystemColors.GrayText;
+            AddLabel("0.7.4  ·  Windows / Steam 27.1.1.2511875", 23, 54, 476, 24).ForeColor = SystemColors.GrayText;
             AddLabel("游戏安装目录", 23, 92, 476, 24);
             folder.SetBounds(23, 120, 390, 30);
             folder.AccessibleName = "游戏安装目录";
@@ -111,7 +111,7 @@ namespace Mymod.Installer
 
             status.SetBounds(23, 165, 475, 28);
             Controls.Add(status);
-            output.SetBounds(23, 196, 475, 74);
+            output.SetBounds(23, 196, 475, 118);
             output.Multiline = true;
             output.ReadOnly = true;
             output.ScrollBars = ScrollBars.Vertical;
@@ -119,11 +119,11 @@ namespace Mymod.Installer
             output.AccessibleName = "安装与更新记录";
             Controls.Add(output);
             install.Text = "安装 / 更新";
-            install.SetBounds(366, 283, 132, 33);
+            install.SetBounds(366, 327, 132, 33);
             install.Click += StartInstall;
             Controls.Add(install);
             openFolder.Text = "打开工具目录";
-            openFolder.SetBounds(220, 283, 132, 33);
+            openFolder.SetBounds(220, 327, 132, 33);
             openFolder.Visible = false;
             openFolder.Click += delegate
             {
@@ -183,11 +183,15 @@ namespace Mymod.Installer
                 browse.Enabled = folder.Enabled = install.Enabled = false;
                 Status("正在安装或更新，请稍候。", false);
                 int exitCode = await Task.Run(() => RunInstaller(script, Path.GetFullPath(target), AppendLog));
-                if (exitCode != 0) throw new InvalidOperationException("请根据上方记录处理后重试。");
+                if (exitCode != 0)
+                {
+                    Status("安装未完成。可复制下方记录反馈问题。", true);
+                    return;
+                }
                 succeeded = true;
                 install.Text = "完成";
                 openFolder.Visible = true;
-                Status("已完成。可从 Steam 正常启动 FM。", false);
+                Status("已完成。可正常启动 FM。", false);
             }
             catch (Exception error)
             {

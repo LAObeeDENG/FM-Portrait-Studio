@@ -5,6 +5,10 @@ import unicodedata
 from .hair_models import observed_style
 
 
+def silhouette_evidence(uid):
+    return f'Person.UniqueId={uid};PersonPicture.PersonImage=person_default'
+
+
 def matches_newgen_resource(uid, evidence):
     return (re.fullmatch(r'[1-9][0-9]{0,18}', uid) is not None and evidence in (
         'PersonPicture.PersonImage.m_imageAddressableID=newgen_' + uid,
@@ -250,9 +254,17 @@ def merge_observed(player, raw, stamp, *, include_scores=False):
             raise ValueError('头像资源证据与当前球员 ID 不一致。')
         if raw['is_newgen'] and not matches_newgen_resource(identity, evidence):
             raise ValueError('随机人标记必须来自当前人物的 newgen 头像资源。')
-        result.update(portrait_target_id=target, portrait_evidence=evidence[:500], is_newgen=raw['is_newgen'])
-        sources['is_newgen'] = {'source': 'game_read', 'evidence': evidence[:500], 'observed_at': stamp}
-        sources['portrait_target_id'] = deepcopy(sources['is_newgen'])
+        if not raw['is_newgen'] and evidence not in (
+                f'Person.UniqueId={identity};Person.Regenerated=false',
+                silhouette_evidence(identity),
+                'SI.UI.Image.m_imageAddressableID=person_' + identity):
+            raise ValueError('数字头像目标须核对当前人物的真人标记、照片或默认剪影。')
+        # A numeric target must never replace a known newgen binding.
+        known_newgen = player.get('is_newgen') or player.get('portrait_target_id') == 'r-' + identity
+        if raw['is_newgen'] or not known_newgen:
+            result.update(portrait_target_id=target, portrait_evidence=evidence[:500], is_newgen=raw['is_newgen'])
+            sources['is_newgen'] = {'source': 'game_read', 'evidence': evidence[:500], 'observed_at': stamp}
+            sources['portrait_target_id'] = deepcopy(sources['is_newgen'])
     return (result, values['football_profile'].get('attributes', {})) if include_scores else result
 
 

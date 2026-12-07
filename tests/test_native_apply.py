@@ -33,7 +33,7 @@ class NativeApplyTests(unittest.TestCase):
         return self.bridge.context({"view_id": view_id, "name": name, "player_id": player_id,
                                     "game_version": "27.1.1", "save_context": save or self.save,
                                     "profile": {"portrait_target_id": player_id, "is_newgen": False,
-                                                "portrait_evidence": "isolated test fixture stock target"}})
+                                                "portrait_evidence": f"Person.UniqueId={player_id};PersonPicture.PersonImage=person_default"}})
 
     def incoming(self, context, color="red"):
         brief = self.bridge.prepare({"view_id": context["view_id"], "player_key": context["player_key"],
@@ -98,6 +98,86 @@ class NativeApplyTests(unittest.TestCase):
             counts = sorted(attempt.result(timeout=10) for attempt in attempts)
         self.assertEqual(counts, [0, 1])
         self.assertEqual(len(self.store.state()["candidates"]), 1)
+
+    def test_stock_resource_binds_automatically_and_can_restore(self):
+        page = dict(view_id='unknown-panel', name='测试真人', player_id='5300',
+                    game_version='27.1.1', save_context=self.save)
+        context = self.bridge.context(page)
+        request = {**context, 'candidate_id': self.new_candidate(context, 'red')}
+        folder = self.graphics / PACK / '5300'
+        with self.assertRaises(ValueError):
+            self.bridge.apply(request)
+        self.assertFalse(folder.exists())
+        context = self.bridge.context({**page, 'view_id': 'stock-panel', 'profile': {
+            'is_newgen': False, 'portrait_target_id': '5300',
+            'portrait_evidence': 'SI.UI.Image.m_imageAddressableID=person_5300'}})
+        result = self.bridge.apply({**context, 'candidate_id': request['candidate_id']})
+        self.assertEqual(result['portrait_target_id'], '5300')
+        self.assertTrue((folder / 'config.xml').exists())
+        self.assertEqual(self.bridge.restore(context)['mode'], 'original')
+        reopened = self.bridge.context({**page, 'view_id': 'reopen-panel'})
+        self.assertEqual(reopened['portrait_target_id'], '5300')
+        self.assertEqual(self.bridge.apply({**reopened, 'candidate_id': request['candidate_id']})['mode'], 'candidate')
+
+    def test_default_silhouette_cannot_override_newgen_detected_in_another_view(self):
+        page = dict(view_id='old-panel', name='测试随机人', player_id='5400',
+                    game_version='27.1.1', save_context=self.save)
+        context = self.bridge.context(page)
+        cid = self.new_candidate(context, 'blue')
+        fresh = self.bridge.context({**page, 'view_id': 'new-panel', 'profile': {
+            'is_newgen': True, 'portrait_target_id': 'r-5400',
+            'portrait_evidence': 'SI.UI.Image.m_imageAddressableID=newgen_5400'}})
+        with self.assertRaises(ValueError):
+            self.bridge.apply({**context, 'candidate_id': cid})
+        later = self.open_player('stock-panel', page['name'], '5400')
+        self.assertEqual(later['portrait_target_id'], 'r-5400')
+        self.assertFalse((self.graphics / PACK / '5400').exists())
+        self.assertEqual(self.bridge.apply({**fresh, 'candidate_id': cid})['portrait_target_id'], 'r-5400')
+
+    def test_unapplied_silhouette_expires_when_next_view_has_no_evidence(self):
+        cid = self.new_candidate(self.primary, 'blue')
+        page = dict(name=self.primary['name'], player_id='5101', game_version='27.1.1', save_context=self.save)
+        blank = self.bridge.context({**page, 'view_id': 'blank-panel'})
+        self.assertIsNone(blank['portrait_target_id'])
+        player = self.store._player(blank['player_key'])
+        for field in ('portrait_target_id', 'is_newgen', 'portrait_evidence'):
+            self.assertNotIn(field, player['provenance']['fields'])
+            self.assertIsNone(player.get(field))
+        for stale in (blank, self.primary):
+            with self.assertRaises(ValueError):
+                self.bridge.apply({**stale, 'candidate_id': cid})
+        self.assertFalse(self.pack.exists())
+        verified = self.open_player('verified-panel', page['name'], '5101')
+        self.bridge.apply({**verified, 'candidate_id': cid})
+        applied = self.bridge.context({**page, 'view_id': 'applied-panel'})
+        self.assertEqual(applied['portrait_target_id'], '5101')
+        self.bridge.restore(applied)
+        restored = self.bridge.context({**page, 'view_id': 'restored-panel'})
+        self.assertEqual(restored['portrait_target_id'], '5101')
+
+    def test_newgen_can_restore_previous_numeric_mapping_then_apply_same_candidate(self):
+        cid = self.new_candidate(self.primary, 'blue')
+        first = self.bridge.apply({**self.primary, 'candidate_id': cid})
+        self.bridge.refresh_result({**first, 'succeeded': True})
+        page = dict(name=self.primary['name'], player_id='5101', game_version='27.1.1', save_context=self.save)
+        fresh = self.bridge.context({**page, 'view_id': 'newgen-panel', 'profile': {
+            'is_newgen': True, 'portrait_target_id': 'r-5101',
+            'portrait_evidence': 'SI.UI.Image.m_imageAddressableID=newgen_5101'}})
+        panel = self.bridge.portraits(fresh['player_key'], fresh['view_id'])
+        self.assertIsNone(panel['applied_candidate_id'])
+        self.assertTrue(panel['can_restore_original'])
+        self.assertEqual(panel['accepted_id'], cid)
+        with self.assertRaisesRegex(ValueError, '恢复游戏原头像'):
+            self.bridge.apply({**fresh, 'candidate_id': cid})
+        removed = self.bridge.restore(fresh)
+        self.assertEqual(removed['portrait_target_id'], '5101')
+        self.assertEqual(list(self.pack.iterdir()), [])
+        self.bridge.refresh_result({**removed, 'succeeded': True})
+        reopened = self.bridge.context({**page, 'view_id': 'again-panel'})
+        self.assertEqual(reopened['portrait_target_id'], 'r-5101')
+        applied = self.bridge.apply({**reopened, 'candidate_id': cid})
+        self.assertEqual(applied['portrait_target_id'], 'r-5101')
+        self.assertTrue((self.graphics / PACK / 'r-5101' / 'config.xml').is_file())
 
     def test_apply_rechecks_identity_candidate_and_configured_save(self):
         own = self.new_candidate(self.primary, "red")

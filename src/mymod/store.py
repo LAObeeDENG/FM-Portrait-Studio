@@ -13,7 +13,8 @@ from .models import normalize_player
 from .generation import build_prompt, import_image, resolve_identity_mode
 from .providers import ProviderConfig, select_model
 from .kits import TEAM_FIELDS, kit_identity, kit_role, selected_kit, team_identity, write_reference_png
-from .profile_data import current_prompt_player, merge_observed, mark_derived_age, profile_values, leaves, get_path, set_path, existing_field_path
+from .profile_data import (current_prompt_player, merge_observed, mark_derived_age, profile_values,
+                           leaves, get_path, set_path, existing_field_path, silhouette_evidence)
 
 
 def timestamp():
@@ -139,23 +140,23 @@ class Store:
         version = 'FM' + major
         identity = {k: v for k, v in observed.items() if k not in ('profile', 'career_id')}
         incoming = normalize_player({**identity, 'game_version': version, 'source': 'game_read'}, allow_game_read=True)
-        matches = []
+        uid = incoming['player_id'].removeprefix('r-')
+        previous = None
         for player in self.data['players']:
-            if player['source'] == 'synthetic' or player['save_context'] != incoming['save_context']:
+            if (player['source'] == 'synthetic' or player['save_context'] != incoming['save_context']
+                    or str(player['player_id']).removeprefix('r-') != uid):
                 continue
             try:
-                existing_major = game_major(player['game_version'])
+                if game_major(player['game_version']) != major:
+                    continue
             except ValueError:
                 continue
-            if (existing_major == major and
-                    str(player['player_id']).removeprefix('r-') == incoming['player_id'].removeprefix('r-')):
-                matches.append(player)
-        if len(matches) > 1:
-            raise ValueError('此存档的人物 ID 存在重复记录，请先核对。')
-        if matches and matches[0]['name'] != incoming['name']:
-            raise ValueError('当前姓名与已登记的同存档人物 ID 不一致，未覆盖资料。')
-        previous = matches[0] if matches else None
+            if previous is not None:
+                raise ValueError('此存档的人物 ID 存在重复记录，请先核对。')
+            previous = player
         if previous:
+            if previous['name'] != incoming['name']:
+                raise ValueError('当前姓名与已登记的同存档人物 ID 不一致，未覆盖资料。')
             if any(not isinstance(previous.get(k), dict) for k in ('appearance', 'football_profile', 'kit_reference', 'provenance')):
                 previous = {**normalize_player(previous, allow_game_read=True), 'key': previous['key']}
             # The merge takes its own copy. Replace the old raw reading only after validation.
@@ -170,19 +171,26 @@ class Store:
         game_kit = runtime_profile.pop('game_kit', None)
         if observed.get('save_date'):
             runtime_profile.setdefault('save_date', observed['save_date'])
-        incoming, scores = merge_observed(incoming, runtime_profile, timestamp(), include_scores=True)
-        for field in ('name', 'player_id', 'game_version'):
-            incoming['provenance'].setdefault('fields', {}).setdefault(field, {'source': 'game_read', 'evidence': '当前游戏资料页身份绑定'})
-        incoming['provenance']['fields'].setdefault('save_context', {'source': 'game_screen', 'evidence': '读取存档时核对职业生涯后配置'})
-        if observed.get('career_id'):
-            incoming['provenance']['fields']['save_context'] = {'source': 'derived',
-                'evidence': '实际载入事件与存档证据自动关联：' + observed['career_id']}
         # Existing applied mappings were already checked in a previous session.
         prior_application = self.data.get('game_applied', {}).get(stable_key)
         if not incoming.get('portrait_target_id') and prior_application:
             incoming['portrait_target_id'] = prior_application['portrait_target_id']
             incoming['portrait_evidence'] = '此前实机核对并成功应用的映射记录'
             incoming['is_newgen'] = incoming['portrait_target_id'].startswith('r-')
+        incoming, scores = merge_observed(incoming, runtime_profile, timestamp(), include_scores=True)
+        # A default silhouette is only evidence for the page that showed it.
+        if (not prior_application and not runtime_profile.get('portrait_target_id')
+                and incoming.get('is_newgen') is False
+                and incoming.get('portrait_evidence') == silhouette_evidence(incoming.get('portrait_target_id'))):
+            for field in ('portrait_target_id', 'is_newgen', 'portrait_evidence'):
+                incoming.pop(field, None)
+                incoming['provenance']['fields'].pop(field, None)
+        for field in ('name', 'player_id', 'game_version'):
+            incoming['provenance'].setdefault('fields', {}).setdefault(field, {'source': 'game_read', 'evidence': '当前游戏资料页身份绑定'})
+        incoming['provenance']['fields'].setdefault('save_context', {'source': 'game_screen', 'evidence': '读取存档时核对职业生涯后配置'})
+        if observed.get('career_id'):
+            incoming['provenance']['fields']['save_context'] = {'source': 'derived',
+                'evidence': '实际载入事件与存档证据自动关联：' + observed['career_id']}
         incoming = mark_derived_age(normalize_player(incoming, allow_game_read=True))
         incoming['key'] = stable_key
         provenance = incoming.setdefault('provenance', {})
@@ -570,9 +578,13 @@ class Store:
         if (game_major(observed.get('game_version')) != game_major(player['game_version']) or
                 str(observed.get('player_id')).removeprefix('r-') != player['player_id'].removeprefix('r-')):
             raise ValueError('当前游戏版本或人物 ID 不匹配。')
-        target = observed.get('portrait_target_id') or player.get('portrait_target_id')
-        if not target:
-            raise ValueError('尚未确认该球员的头像资源映射，未更改头像。')
+        target = player.get('portrait_target_id')
+        observed_target = observed.get('portrait_target_id')
+        # Only legacy newgen callers may supply a target absent from the stored profile.
+        if not target and observed_target == 'r-' + player['player_id'].removeprefix('r-'):
+            target = observed_target
+        if observed_target != target:
+            raise ValueError('球员头像信息已变化，请重新打开面板。')
         return {**player, 'player_id': observed['player_id']}, target
 
     def apply_game(self, key, candidate_id, observed, graphics_dir):
@@ -580,13 +592,17 @@ class Store:
         from .fm import apply_portrait, restore_portrait
         with self.lock:
             verified, target = self._game_player(key, observed)
+            earlier = self.data.get('game_applied', {}).get(key)
+            if not target:
+                raise ValueError('未识别头像类型，请重新打开球员资料页。')
+            if earlier and earlier.get('mode') != 'original' and earlier['portrait_target_id'] != target:
+                raise ValueError('头像类型已变，请先点击“恢复游戏原头像”撤下旧映射，再采用这张照片。')
             candidate = next((c for c in self.data['candidates'] if c['id'] == candidate_id and c['player_key'] == key), None)
             if candidate is None:
                 raise ValueError('候选图不属于当前球员。')
             image = self.image_path(candidate_id)
             applied = apply_portrait(verified, image, graphics_dir, self.root / 'backups',
                                      portrait_target_id=target, expected_sha256=candidate['metadata']['sha256'])
-            earlier = self.data.get('game_applied', {}).get(key)
             if (applied['status'] == 'already_applied' and earlier and earlier['candidate_id'] == candidate_id
                     and earlier['graphics_dir'] == str(graphics_dir)):
                 applied['backup_dir'] = earlier.get('backup_dir')
@@ -615,9 +631,9 @@ class Store:
         with self.lock:
             verified, target = self._game_player(key, observed)
             earlier = self.data.get('game_applied', {}).get(key)
-            if (not earlier or earlier['portrait_target_id'] != target or
-                    Path(earlier['graphics_dir']).resolve() != Path(graphics_dir).resolve()):
+            if not earlier or Path(earlier['graphics_dir']).resolve() != Path(graphics_dir).resolve():
                 raise ValueError('没有当前人物在此目录的项目头像应用记录。')
+            target = earlier['portrait_target_id']
             candidate_id = earlier.get('candidate_id') or earlier.get('previous_candidate_id')
             candidate = next((c for c in self.data['candidates'] if c['id'] == candidate_id and c['player_key'] == key), None)
             if candidate is None:

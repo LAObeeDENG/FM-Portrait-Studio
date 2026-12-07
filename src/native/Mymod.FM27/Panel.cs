@@ -46,9 +46,9 @@ internal sealed class PortraitSettingsPanel
     private VisualElement? _overlay;
     private VisualElement? _mainCard;
     private Label? _status;
+    private ScrollView? _statusArea;
     private Button? _redesign;
     private Button? _preserve;
-    private Label? _referenceHelp;
     private bool _hasReference;
     private string _identityMode = "redesign";
     private Button? _studio;
@@ -85,16 +85,15 @@ internal sealed class PortraitSettingsPanel
     private string? _providerId, _modelId;
     private Button? _copy;
     private Button? _import;
-    private Label? _importHint;
     private Button? _materials;
     private Action? _settingsChanged;
     private Toggle? _originalToggle;
+    private bool _portraitReady;
     private EventCallback<ChangeEvent<bool>>? _onOriginal;
     private EventCallback<GeometryChangedEvent>? _onPromptResize;
     private VisualElement? _originalRow;
     private Image? _originalImage;
     private Label? _originalName;
-    private Label? _originalHelp;
     private string _originalLabel = "";
     private Texture2D? _originalTexture;
     private Image? _kitImage;
@@ -209,7 +208,7 @@ internal sealed class PortraitSettingsPanel
             _retry = AddButton(generationRow, "重试连接", () => retryConnection?.Invoke());
             ShowRetry(false);
             // Long error details stay readable without displacing the footer.
-            var statusArea = new ScrollView { name = "mymod-portrait-status" };
+            var statusArea = _statusArea = new ScrollView { name = "mymod-portrait-status" };
             statusArea.style.maxHeight = 52;
             statusArea.style.flexGrow = 0;
             header.Add(statusArea);
@@ -266,15 +265,11 @@ internal sealed class PortraitSettingsPanel
             _redesign.style.flexGrow = 1;
             _preserve.style.flexGrow = 1;
             _preserve.style.marginLeft = 8;
-            _referenceHelp = Text(settings, "", 13);
-            _referenceHelp.style.color = SecondaryText;
             SetReferenceAvailable(hasReference);
 
-            _originalToggle = new Toggle("参考本人的原 3D 头像");
+            _originalToggle = new Toggle("参考游戏原头像");
             _originalToggle.labelElement.style.color = Color.white;
             settings.Add(_originalToggle);
-            _originalHelp = Text(settings, "", 13);
-            _originalHelp.style.color = SecondaryText;
             _originalRow = Row(settings);
             _originalImage = Thumbnail(_originalRow);
             _originalName = Text(_originalRow, "", 13);
@@ -314,7 +309,7 @@ internal sealed class PortraitSettingsPanel
             {
                 _pendingRemoval = true;
                 _kitLabel.text = "移除这款球衣后，将沿用游戏配色。";
-                SetStatus("请确认是否移除球衣参考图。");
+                SetStatus("移除球衣参考图？");
                 SetBusy(_busy);
             });
             _cancelKit = AddButton(kitActions, "取消更改", () =>
@@ -322,16 +317,12 @@ internal sealed class PortraitSettingsPanel
                 bool releaseDraft = _pendingUpload;
                 RestoreKit();
                 if (releaseDraft) cancelKit?.Invoke();
-                SetStatus("已取消更改，继续使用当前球衣。");
+                SetStatus("");
             });
             _removeKit.style.flexShrink = _cancelKit.style.flexShrink = 0;
             _removeKit.style.marginLeft = _cancelKit.style.marginLeft = 8;
             SetKit("正在读取球衣…", null, false, false);
 
-            _importHint = Text(settings, "", 13);
-            _importHint.style.color = SecondaryText;
-            _importHint.style.marginTop = 4;
-            _importHint.style.flexShrink = 1;
 
             _promptSection = new VisualElement { name = "mymod-portrait-prompt" };
             _promptSection.style.display = DisplayStyle.None;
@@ -441,7 +432,7 @@ internal sealed class PortraitSettingsPanel
             footer.style.borderTopColor = Surface;
             _generate = AddButton(footer, "生成照片", () =>
             {
-                if (CanAct && HasPrepared && _allowJob) generate?.Invoke();
+                if (CanAct && _portraitReady && HasPrepared && _allowJob) generate?.Invoke();
             });
             _submit = AddButton(footer, "准备描述", () =>
             {
@@ -455,7 +446,7 @@ internal sealed class PortraitSettingsPanel
             _accept = AddButton(footer, "采用到游戏", () =>
             {
                 int index = SelectionIndex();
-                if (!CanAct || index < 0 || _candidates[index].AppliedToGame || _previewId != _candidates[index].Id) return;
+                if (!CanAct || !_portraitReady || index < 0 || _candidates[index].AppliedToGame || _previewId != _candidates[index].Id) return;
                 acceptCandidate(_candidates[index].Id);
             });
             _accept.style.flexGrow = 1;
@@ -468,7 +459,7 @@ internal sealed class PortraitSettingsPanel
                 else
                 {
                     _confirmRestore = true;
-                    SetStatus("撤下这名球员的项目头像？候选和已认可的人像会保留。");
+                    SetStatus("恢复原头像？候选和人脸参考会保留。");
                     UpdateGalleryControls();
                 }
             });
@@ -479,12 +470,12 @@ internal sealed class PortraitSettingsPanel
                 if (_confirmRestore)
                 {
                     _confirmRestore = false;
-                    SetStatus("已取消恢复。");
+                    SetStatus("");
                     UpdateGalleryControls();
                     return;
                 }
                 _selectionId = null;
-                SetPreview(null, null, "已取消预览。可继续选择候选。");
+                SetPreview(null, null, "");
                 cancelPreview?.Invoke();
             });
             _cancelPreview.style.marginLeft = 4;
@@ -537,7 +528,7 @@ internal sealed class PortraitSettingsPanel
         _modelId = model?.Id;
         _selectedModel = model;
         _modelTitle = model == null ? "请在生成设置中选择有效模型。" : _providerId == "manual"
-            ? "手动导入" : provider!.Label + " · " + model.Label + " · " + Availability(model);
+            ? "手动导入" : provider!.Label + " · " + model.Label;
         SetBusy(_busy);
     }
 
@@ -793,17 +784,18 @@ internal sealed class PortraitSettingsPanel
     {
         if (!_hasId) return ("请先打开能确认身份的球员页。", PanelTone.Attention);
         if (!_connected) return ("正在等待本地组件连接。", PanelTone.Normal);
+        if (!_portraitReady) return ("未识别头像，请重开球员页。", PanelTone.Attention);
         if (KitPending) return ("请先保存或取消球衣更改。", PanelTone.Attention);
         if (_busy) return ("请等待当前操作完成。", PanelTone.Normal);
         if (_selectedModel == null) return ("请在生成设置中选择有效模型。", PanelTone.Attention);
-        if (_providerId == "manual") return ("手动模式可准备描述和导入候选，自动生成请切换模型。", PanelTone.Attention);
+        if (_providerId == "manual") return ("自动生成请先选择模型。", PanelTone.Attention);
         if (!_selectedModel.Adapter) return ("请换用已接通的模型。", PanelTone.Attention);
-        if (!_selectedModel.Credential) return ("请在生成设置中打开配置并填写凭据。", PanelTone.Attention);
+        if (!_selectedModel.Credential) return ("请在生成设置中填写 API Key。", PanelTone.Attention);
         if (!_selectedModel.Ready) return ("请在生成设置中检查连接配置。", PanelTone.Attention);
         if (_selectedModel.ReferenceLimit == 0 && _identityMode == "preserve")
-            return ("当前接入未启用人脸参考，请更换支持参考图的模型，或选择重新设计。", PanelTone.Attention);
+            return ("未启用人脸参考，请换模型或选重新设计。", PanelTone.Attention);
         if (_selectedModel.ReferenceLimit == 0 && _originalToggle?.value == true)
-            return ("当前接入未启用参考图，请更换模型或关闭原 3D 参考。", PanelTone.Attention);
+            return ("未启用参考图，请换模型或关闭原头像参考。", PanelTone.Attention);
         if (!_allowJob && !string.IsNullOrEmpty(_jobInfo?.text)) return (_jobInfo.text, _jobTone);
         if (!HasPrepared) return ("请先准备描述。", PanelTone.Normal);
         if (!_allowJob) return ("正在核对已有任务…", PanelTone.Normal);
@@ -816,11 +808,11 @@ internal sealed class PortraitSettingsPanel
         var (reason, tone) = GenerateBlock();
         if (_generationMode != null)
         {
-            bool jobExplains = reason != null && reason == _jobInfo?.text;
+            bool showReason = _connected && !_busy && reason != null && reason != _jobInfo?.text && reason != _modelTitle;
             _generationMode.text = (_modelTitle.Length > 0 ? _modelTitle : "正在读取生成设置…")
-                + (reason != null && !jobExplains && reason != _modelTitle ? " · " + reason : "")
+                + (showReason ? " · " + reason : "")
                 + (_catalogReadError != null ? " · 目录读取失败，正在重查…" : _notices.Length > 0 ? "（配置错误见生成设置）" : "");
-            _generationMode.style.color = Ink(_catalogReadError != null ? PanelTone.Error : jobExplains ? PanelTone.Normal : tone);
+            _generationMode.style.color = Ink(_catalogReadError != null ? PanelTone.Error : showReason ? tone : PanelTone.Normal);
         }
         _generate.SetEnabled(reason == null);
         _generate.tooltip = reason ?? "使用本次描述及参考生成候选照片。";
@@ -828,9 +820,17 @@ internal sealed class PortraitSettingsPanel
 
     public void SetStatus(string message, PanelTone tone = PanelTone.Normal)
     {
-        if (_status == null) return;
+        if (_status == null || _statusArea == null) return;
+        _statusArea.style.display = message.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         _status.text = message;
         _status.style.color = Ink(tone);
+    }
+
+    internal void SetPortraitTarget(string? target)
+    {
+        _portraitReady = !string.IsNullOrEmpty(target);
+        UpdateGenerateButton();
+        UpdateGalleryControls();
     }
 
     public void SetConnected(bool connected)
@@ -867,7 +867,7 @@ internal sealed class PortraitSettingsPanel
 
     public void SetReferenceAvailable(bool available)
     {
-        if (_redesign is null || _preserve is null || _referenceHelp is null) return;
+        if (_redesign is null || _preserve is null) return;
         _hasReference = available;
         if (!available && _identityMode == "preserve")
         {
@@ -877,7 +877,7 @@ internal sealed class PortraitSettingsPanel
         MarkChoice(_redesign, "重新设计", _identityMode == "redesign");
         MarkChoice(_preserve, "保留长相", _identityMode == "preserve");
         _preserve.SetEnabled(available && !_busy && !KitPending);
-        _referenceHelp.text = available ? "保留长相会沿用已认可的人像。" : "采用一张人像后可保留长相。";
+        _preserve.tooltip = available ? "参考已采用的人脸" : "先采用一张照片";
         UpdateOriginalControls();
     }
 
@@ -908,15 +908,14 @@ internal sealed class PortraitSettingsPanel
 
     private void UpdateOriginalControls()
     {
-        if (_originalToggle is null || _originalRow is null || _originalHelp is null) return;
+        if (_originalToggle is null || _originalRow is null) return;
         bool redesign = _identityMode == "redesign";
         bool available = redesign && _originalTexture != null;
         if (!available) _originalToggle.SetValueWithoutNotify(false);
         _originalToggle.SetEnabled(available && !_busy && !KitPending);
         _originalRow.style.display = _originalToggle.value ? DisplayStyle.Flex : DisplayStyle.None;
-        _originalHelp.text = !redesign ? "保留长相只参考已认可的人像。"
-            : _originalTexture == null ? "此球员暂无可用的原 3D 头像。" : "";
-        _originalHelp.style.display = available ? DisplayStyle.None : DisplayStyle.Flex;
+        _originalToggle.tooltip = !redesign ? "保留长相时使用已采用的人脸"
+            : available ? "参考游戏里的 3D 人像" : "暂无可用的 3D 人像";
         UpdateGenerateButton();
     }
 
@@ -1032,9 +1031,8 @@ internal sealed class PortraitSettingsPanel
     {
         bool prepared = HasPrepared;
         bool ready = CanAct && prepared;
-        if (_importHint != null)
-            _importHint.text = KitPending ? "先保存或取消球衣更改" :
-                prepared ? "将外部生成的照片加入预览" : "先准备描述，再导入生成好的照片";
+        if (_import != null)
+            _import.tooltip = prepared ? "从本机选一张照片预览" : "准备描述后可导入照片";
         _import?.SetEnabled(ready);
         _materials?.SetEnabled(ready);
         _copy?.SetEnabled(ready);
@@ -1047,7 +1045,7 @@ internal sealed class PortraitSettingsPanel
         if (hadRequest)
         {
             _settingsChanged?.Invoke();
-            SetStatus("请按当前设置重新准备描述。");
+            SetStatus("");
         }
     }
 
@@ -1063,9 +1061,7 @@ internal sealed class PortraitSettingsPanel
         if (SelectionIndex() < 0)
         {
             _selectionId = null;
-            SetPreview(null, null, items.Count == 0
-                ? "暂无候选。准备描述并导入生成的图片后，可在这里预览。"
-                : "选择候选以查看预览。");
+            SetPreview(null, null, "");
         }
         else UpdateGalleryControls();
     }
@@ -1073,7 +1069,6 @@ internal sealed class PortraitSettingsPanel
     public void SetCandidateListError(string message)
     {
         _candidateListError = message;
-        if (_candidates.Count == 0 && _previewDetail != null) _previewDetail.text = "可点“刷新候选”重试。";
         UpdateGalleryControls();
     }
 
@@ -1158,16 +1153,16 @@ internal sealed class PortraitSettingsPanel
             var item = _candidates[index];
             string styleName = item.Style switch { "studio" => "定妆半身照", "match" => "赛场近景照", _ => "候选照片" };
             _candidateInfo.text = $"{index + 1} / {_candidates.Count}　{styleName}"
-                + (applied ? "　已应用到游戏" : "");
+                + (applied ? "　已采用" : "");
         }
-        else _candidateInfo.text = $"共 {_candidates.Count} 张候选";
+        else _candidateInfo.text = _candidates.Count == 0 ? "暂无候选" : $"共 {_candidates.Count} 张";
         _candidateInfo.style.color = _candidateListError == null ? Color.white : Ink(PanelTone.Error);
         if (_confirmDeleteId != null)
         {
-            _candidateInfo.text += "\n再次点击将删除这张候选照片。";
+            _candidateInfo.text += "\n再点一次删除这张照片";
             _candidateInfo.style.color = Ink(PanelTone.Attention);
         }
-        if (_originalActive) _candidateInfo.text += "\n游戏当前使用原头像。";
+        if (_originalActive && _candidateListError == null && _confirmDeleteId == null) _candidateInfo.text += "　游戏中为原头像";
         _referenceBadge!.style.display = index >= 0 && _candidates[index].ProjectAccepted ? DisplayStyle.Flex : DisplayStyle.None;
         _refresh?.SetEnabled(interactive);
         if (_delete != null)
@@ -1191,7 +1186,7 @@ internal sealed class PortraitSettingsPanel
             _next.text = index < 0 && _candidates.Count > 0 ? "查看第一张" : "下一张";
             _next.SetEnabled(interactive && index + 1 < _candidates.Count);
         }
-        _accept?.SetEnabled(interactive && !_confirmRestore && !applied && _previewId != null && _previewId == _selectionId);
+        _accept?.SetEnabled(interactive && _portraitReady && !_confirmRestore && !applied && _previewId != null && _previewId == _selectionId);
     }
 
     // A game label's resolved font includes FM's CJK fallback glyphs.
@@ -1321,13 +1316,14 @@ internal sealed class PortraitSettingsPanel
         _providerId = _modelId = null;
         _draftProviderId = _draftModelId = null;
         if (_onOriginal is not null) _originalToggle?.UnregisterCallback<ChangeEvent<bool>>(_onOriginal);
+        _portraitReady = false;
         if (_onPromptResize is not null) _promptArea?.contentViewport.UnregisterCallback<GeometryChangedEvent>(_onPromptResize);
         _onOriginal = null;
         _onPromptResize = null;
         _status = null;
+        _statusArea = null;
         _redesign = null;
         _preserve = null;
-        _referenceHelp = null;
         _hasReference = false;
         _identityMode = "redesign";
         _studio = null;
@@ -1335,14 +1331,12 @@ internal sealed class PortraitSettingsPanel
         _submit = null;
         _copy = null;
         _import = null;
-        _importHint = null;
         _materials = null;
         _settingsChanged = null;
         _originalToggle = null;
         _originalRow = null;
         _originalImage = null;
         _originalName = null;
-        _originalHelp = null;
         _originalTexture = null;
         _originalLabel = "";
         _kitImage = null;

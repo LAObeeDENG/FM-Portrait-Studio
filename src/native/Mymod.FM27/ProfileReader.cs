@@ -22,9 +22,11 @@ internal static class ProfileReader
     private static readonly Regex MetricWeight = new(@"^(\d{2,3})\s*(?:公斤|千克|kg)$", RegexOptions.IgnoreCase);
     private static readonly Regex Score = new(@"^(?:[1-9]|1\d|20)(?:\s*[-–—−~～至]\s*(?:[1-9]|1\d|20))?$");
 
-    internal static Dictionary<string, object?> Read(VisualElement root, VisualElement header, string rawPlayerId,
-        SI.UI.Image? image)
+    internal static Dictionary<string, object?> Read(VisualElement root, PlayerPage page, string rawPlayerId,
+        PortraitSelection<SI.UI.Image> portrait)
     {
+        var header = page.Header;
+        var image = portrait.Image;
         var facts = new Dictionary<string, object?>();
         var sources = new Dictionary<string, object?>();
         var appearance = new Dictionary<string, object?>();
@@ -101,13 +103,13 @@ internal static class ProfileReader
             if (values.Count > 0) football["attributes"] = values;
         }
 
-        if (image != null && AppearanceValues.CurrentResource(rawPlayerId, image.m_imageAddressableID))
+        if (!portrait.Conflict && page.PortraitTarget(rawPlayerId, image) is { } target)
         {
-            string evidence = "SI.UI.Image.m_imageAddressableID=" + image.m_imageAddressableID;
-            Add(facts, "is_newgen", true, evidence);
-            Add(facts, "portrait_target_id", "r-" + rawPlayerId, evidence);
-            facts["portrait_evidence"] = evidence;
-            AppearanceReader.Read(image, rawPlayerId, appearance, sources);
+            Add(facts, "is_newgen", target.Newgen, target.Evidence);
+            Add(facts, "portrait_target_id", target.Newgen ? "r-" + rawPlayerId : rawPlayerId, target.Evidence);
+            facts["portrait_evidence"] = target.Evidence;
+            if (target.Newgen && image != null)
+                AppearanceReader.Read(image, rawPlayerId, appearance, sources);
         }
         if (appearance.Count > 0) facts["appearance"] = appearance;
         if (football.Count > 0) facts["football_profile"] = football;

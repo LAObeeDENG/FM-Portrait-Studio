@@ -21,7 +21,7 @@ using UnityEngine.UIElements;
 
 namespace Mymod.FM27;
 
-[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.3")]
+[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.4")]
 public sealed partial class Plugin : BasePlugin
 {
     internal static Plugin? Instance;
@@ -30,7 +30,7 @@ public sealed partial class Plugin : BasePlugin
     private NativeHelper _helper = null!;
     private string? _viewId;
     private NativeClient.Context? _context;
-    private (GameKitReader Kit, Action Send)? _pendingKit;
+    private (GameKitReader? Kit, PersonFlagReader? Flag, Action Send)? _pendingProfile;
     private Task<NativeClient.Context>? _connectTask;
     private Task<NativeClient.Brief>? _prepareTask;
     private NativeClient.Brief? _brief;
@@ -65,7 +65,6 @@ public sealed partial class Plugin : BasePlugin
     private ConfigEntry<int>? _panelHeight;
     private ConfigEntry<int>? _promptHeight;
     private static readonly Regex Tags = new("<[^>]*>|\u200b", RegexOptions.Compiled);
-    private static readonly Regex IdText = new(@"\bID\s*[:：]\s*(\d{1,20})", RegexOptions.IgnoreCase);
 
     public override void Load()
     {
@@ -254,8 +253,15 @@ public sealed partial class Plugin : BasePlugin
             _openIdentity = identity;
             _viewId = viewId;
             Evidence("panel_opened", name, id);
+            if (id == null)
+            {
+                var portrait = PlayerPage.HeaderPortrait(page.Header);
+                var remapper = ProfileReader.Named(page.Header, "PlayerReportHeaderRemapper");
+                Log.LogInfo($"Missing profile ID: header={page.Header.name}, remapper={remapper != null}, " +
+                    $"portrait={portrait?.m_imageAddressableID ?? "missing"}");
+            }
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name))
-                _panel.SetStatus("姓名或 ID 尚未核对，未创建生成请求。", PanelTone.Attention);
+                _panel.SetStatus(string.IsNullOrWhiteSpace(id) ? "未读到球员 ID，请重开资料页。" : "未读到球员姓名，请重开资料页。", PanelTone.Attention);
             else
             {
                 _connectWhenReady = true;
@@ -266,11 +272,12 @@ public sealed partial class Plugin : BasePlugin
         catch (Exception error) { Log.LogError("Cannot open portrait panel: " + error); }
     }
 
-    private void WithCurrentKit(VisualElement header, Dictionary<string, object?> profile, Action send)
+    private void WithProfile(PlayerPage page, string id, bool conflict, Dictionary<string, object?> profile, Action send)
     {
-        var kit = GameKitReader.Begin(header, profile);
-        if (kit == null) send();
-        else _pendingKit = (kit, send);
+        var kit = GameKitReader.Begin(page.Header, profile);
+        var flag = conflict || profile.ContainsKey("portrait_target_id") ? null : PersonFlagReader.Begin(page, id);
+        if (kit == null && flag == null) send();
+        else _pendingProfile = (kit, flag, () => { flag?.Apply(id, profile); send(); });
     }
 
     private void PrepareCurrent(string viewId, string style, string identityMode, bool useOriginal)
@@ -278,18 +285,17 @@ public sealed partial class Plugin : BasePlugin
         RequireIdle();
         var context = _context!;
         var (root, page) = CurrentPage(context, viewId);
-        var header = page.Header;
         string provider = _providerId ?? throw new InvalidOperationException("请先选择服务商和模型。");
         string model = _modelId ?? throw new InvalidOperationException("请先选择生图模型。");
         if (useOriginal && (identityMode != "redesign" || _original == null))
             throw new InvalidOperationException("本次无法使用该球员的原始3D头像。");
         var portrait = OriginalPortrait.Find(page.Scope, context.PlayerId);
-        var profile = ProfileReader.Read(root, header, context.PlayerId, portrait);
+        var profile = ProfileReader.Read(root, page, context.PlayerId, portrait);
         var original = useOriginal ? _original : null;
-        var png = original?.Png(portrait, context.PlayerId);
+        var png = original?.Png(portrait.Image, context.PlayerId);
         Evidence("settings_selected", context.Name, context.PlayerId, style);
         _preparingStyle = style;
-        WithCurrentKit(header, profile, () => _prepareTask = _client.Prepare(context, profile, style, identityMode,
+        WithProfile(page, context.PlayerId, portrait.Conflict, profile, () => _prepareTask = _client.Prepare(context, profile, style, identityMode,
             original?.ResourceId, png, provider, model));
         _panel.SetBusy(true);
     }
@@ -311,6 +317,19 @@ public sealed partial class Plugin : BasePlugin
         return (root, page);
     }
 
+    private void CheckPortraitTarget(NativeClient.Context context, PlayerPage page)
+    {
+        if (context.PortraitTarget == "r-" + context.PlayerId) return;
+        if (context.PortraitTarget == null)
+            throw new InvalidOperationException("未识别头像，请重新打开球员资料页。");
+        // A portrait can finish loading after the panel opens. Even duplicate
+        // newgen controls rule out a numeric target.
+        string newgen = "newgen_" + context.PlayerId;
+        foreach (var element in Elements(page.Scope))
+            if (element.TryCast<SI.UI.Image>()?.m_imageAddressableID == newgen)
+                throw new InvalidOperationException("检测到随机人头像，请重新打开面板核对。");
+    }
+
     // Only Update touches Unity UI. Reopening or changing player drops the old
     // view's task handles, so delayed responses cannot populate a different view.
     private void PollBackend(VisualElement root, PlayerPage page, string? name, string? id)
@@ -324,25 +343,25 @@ public sealed partial class Plugin : BasePlugin
             _connectWhenReady = false;
             _panel.SetStatus("正在连接本地后台。");
             Dictionary<string, object?> profile;
-            var header = page.Header;
-            SI.UI.Image? portrait = null;
+            PortraitSelection<SI.UI.Image> portrait = default;
             try
             {
                 portrait = OriginalPortrait.Find(page.Scope, id);
-                profile = ProfileReader.Read(root, header, id, portrait);
+                profile = ProfileReader.Read(root, page, id, portrait);
             }
             catch (Exception error)
             {
                 Log.LogWarning("Profile details unavailable: " + error);
                 profile = new Dictionary<string, object?>();
             }
-            ReadOriginal(portrait, id);
-            WithCurrentKit(header, profile, () => _connectTask = _client.Connect(viewId, name, id, loadId, save, profile));
+            ReadOriginal(portrait.Image, id);
+            WithProfile(page, id, portrait.Conflict, profile, () => _connectTask = _client.Connect(viewId, name, id, loadId, save, profile));
         }
-        if (_pendingKit is { } pending && pending.Kit.Ready())
+        if (_pendingProfile is { } pending && pending.Flag?.Ready != false && pending.Kit?.Ready() != false)
         {
-            _pendingKit = null;
-            pending.Kit.Dispose();
+            _pendingProfile = null;
+            pending.Kit?.Dispose();
+            pending.Flag?.Dispose();
             pending.Send();
         }
         if (_connectTask?.IsCompleted == true)
@@ -354,8 +373,9 @@ public sealed partial class Plugin : BasePlugin
                 var context = task.GetAwaiter().GetResult();
                 if (context.ViewId != _viewId) return;
                 _context = context;
+                _panel.SetPortraitTarget(context.PortraitTarget);
                 _panel.SetConnected(true);
-                _panel.SetStatus(_helper.Development ? "已连接项目的开发服务。" : "本地组件已连接。");
+                _panel.SetStatus("");
                 Evidence("backend_connected", name, id);
                 _kitTask = _client.Assets(context);
                 // Ignore any older settings response still in flight from the unbound view.
@@ -373,9 +393,11 @@ public sealed partial class Plugin : BasePlugin
             try
             {
                 var brief = task.GetAwaiter().GetResult();
+                _context = _context! with { PortraitTarget = brief.PortraitTarget };
+                _panel.SetPortraitTarget(brief.PortraitTarget);
                 _panel.SetPrompt(brief.Text, brief.KitSummary, brief.PortrayalSummary);
                 _brief = brief;
-                _panel.SetStatus((_preparingStyle == "match" ? "赛场近景" : "定妆半身") + "描述已准备。");
+                _panel.SetStatus("");
                 Evidence("prompt_prepared", name, id, _preparingStyle);
             }
             catch (Exception error) { _panel.SetStatus("准备描述失败：" + error.Message, PanelTone.Error); }
@@ -472,7 +494,7 @@ public sealed partial class Plugin : BasePlugin
         _portraits = portraits;
         _panel.SetReferenceAvailable(portraits.HasReference);
         _panel.SetCandidates(portraits.Candidates, portraits.CanRestoreOriginal, portraits.OriginalActive);
-        if (completed != null && selected == null) _panel.SetCandidateListError("任务已完成，请刷新候选以预览生成结果。");
+        if (completed != null && selected == null) _panel.SetCandidateListError("照片已生成，请刷新候选。");
         if (selected == null) CancelPreview();
         else SelectCandidate(selected.Id);
     }
@@ -522,7 +544,7 @@ public sealed partial class Plugin : BasePlugin
             if (sameView)
             {
                 ShowPortraits(result, mayPredateResult: false, neighborIndex: deletion.Index);
-                _panel.SetStatus("已删除这张候选照片。");
+                _panel.SetStatus("已删除候选。");
                 // The terminal job stays in history; fetch its updated candidate link and message.
                 _jobTask = null;
                 _jobKnown = false;
@@ -548,7 +570,7 @@ public sealed partial class Plugin : BasePlugin
     {
         RequireIdle();
         var context = _context!;
-        CurrentPage(context, _viewId!);
+        var page = CurrentPage(context, _viewId!).Page;
         if (candidateId == null)
         {
             if (_portraits?.CanRestoreOriginal != true) throw new InvalidOperationException("当前球员没有可撤下的项目头像。");
@@ -556,8 +578,9 @@ public sealed partial class Plugin : BasePlugin
         else if (_texture == null || _imageId != candidateId || _imageTask != null ||
             _portraits?.Candidates.Any(c => c.Id == candidateId) != true)
             throw new InvalidOperationException("请先完整预览当前候选。");
+        if (candidateId != null) CheckPortraitTarget(context, page);
         _panel.SetBusy(true);
-        _panel.SetStatus(candidateId == null ? "正在备份并撤下本工具的头像…" : "正在备份并采用此候选…");
+        _panel.SetStatus(candidateId == null ? "正在恢复原头像…" : "正在采用照片…");
         _applyingContext = context;
         _applyTask = _client.ChangePortrait(context, candidateId);
     }
@@ -572,6 +595,11 @@ public sealed partial class Plugin : BasePlugin
                 _refreshing = task.GetAwaiter().GetResult();
                 if (_refreshing.Context.LoadId != _loadId)
                     throw new InvalidOperationException("生涯已切换，此前的头像操作已停止刷新。");
+                if (_viewId == _refreshing.Context.ViewId && _refreshing.CandidateId != null)
+                {
+                    _context = _refreshing.Context with { PortraitTarget = _refreshing.TargetId };
+                    _panel.SetPortraitTarget(_refreshing.TargetId);
+                }
                 _adoptScan = new GamePortraits(new[] { new GamePortraits.Target(_refreshing.TargetId, _refreshing.CandidateId != null) });
                 if (_viewId == _refreshing.Context.ViewId) _panel.SetStatus("正在刷新游戏头像…");
             }
@@ -646,8 +674,9 @@ public sealed partial class Plugin : BasePlugin
             _viewId != _refreshing?.Context.ViewId && _viewId != _reportingContext?.ViewId)
             _ = _client.Release(_viewId, _deletion?.Context.ViewId == _viewId ? _deletion.Result :
                 CommandInFlight ? _jobTask : _connectTask);
-        _pendingKit?.Kit.Dispose();
-        _pendingKit = null;
+        _pendingProfile?.Kit?.Dispose();
+        _pendingProfile?.Flag?.Dispose();
+        _pendingProfile = null;
         ResetCareerCleanup();
         _panel.Close();
         CloseMaterials();
@@ -734,7 +763,7 @@ public sealed partial class Plugin : BasePlugin
         foreach (var mapping in mappings)
         {
             string path = mapping.to ?? "";
-            if (mapping.from != "objectID" ||
+            if (!string.Equals(mapping.from, "objectID", StringComparison.OrdinalIgnoreCase) ||
                 !(path.Equals("person.UniqueId", StringComparison.OrdinalIgnoreCase) ||
                   path.EndsWith(".person.UniqueId", StringComparison.OrdinalIgnoreCase))) continue;
             var view = remapper.TryCast<IBindableComponent>()?.GetView();
@@ -743,10 +772,11 @@ public sealed partial class Plugin : BasePlugin
             if (!bindings.TryGetNode(ref key, out var node) || node == null) continue;
             for (var child = node.FirstChild; child != null; child = child.NextSibling)
             {
-                if (child.Name != "objectID") continue;
+                if (!string.Equals(child.Name, "objectID", StringComparison.OrdinalIgnoreCase)) continue;
                 var value = child.Value;
-                if (value != null && !value.IsNull && long.TryParse(value.AsString(), out long uid) && uid > 0)
-                    return uid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (value != null && !value.IsNull && PlayerId.Parse(value.AsString()) is string id) return id;
+                if (child.Alias.IsValid() && PlayerPage.PersonUid(bindings, child) is {} uid &&
+                    PlayerId.Parse(uid.Value?.AsString()) is string sourceId) return sourceId;
             }
         }
         return null;
@@ -757,9 +787,8 @@ public sealed partial class Plugin : BasePlugin
         foreach (var element in Elements(header))
         {
             var text = element.TryCast<TextElement>();
-            if (text == null || element.worldBound.width <= 0) continue;
-            var match = IdText.Match(text.text ?? "");
-            if (match.Success && long.TryParse(match.Groups[1].Value, out long uid) && uid > 0) return uid.ToString();
+            if (text == null || !element.visible || element.worldBound.width <= 0) continue;
+            if (PlayerId.FromLabel(Tags.Replace(text.text ?? "", "")) is string id) return id;
         }
         return null;
     }

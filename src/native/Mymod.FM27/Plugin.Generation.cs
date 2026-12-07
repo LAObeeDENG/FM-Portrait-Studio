@@ -44,7 +44,7 @@ public sealed partial class Plugin
         string? model = catalog.DefaultInvalid ? null : catalog.ModelId;
         // The public catalog can arrive while the first player/kit is binding.
         // Apply its default once the view is ready, even if the file stayed the same.
-        bool updateDefault = !_explicitModel && _brief == null && _prepareTask == null && _pendingKit == null &&
+        bool updateDefault = !_explicitModel && _brief == null && _prepareTask == null && _pendingProfile == null &&
             (provider != _providerId || model != _modelId);
         if (_catalog?.Signature == catalog.Signature && !updateDefault) return;
         _catalog = catalog;
@@ -73,7 +73,7 @@ public sealed partial class Plugin
         RequireIdle();
         if (_brief == null || !CanGenerate) throw new InvalidOperationException("请先核对任务并准备新的描述。");
         var context = _context!;
-        CurrentPage(context, viewId);
+        CheckPortraitTarget(context, CurrentPage(context, viewId).Page);
         if (_catalog?.Providers.FirstOrDefault(p => p.Id == _providerId)?.Models
                 .FirstOrDefault(m => m.Id == _modelId)?.Ready != true)
             throw new InvalidOperationException("当前模型尚未就绪，请检查生成设置。");
@@ -103,13 +103,10 @@ public sealed partial class Plugin
             tone = PanelTone.Error;
         }
         else if (!_jobKnown) text = "正在核对已有任务…";
-        else if (_job != null)
-        {
-            bool needsBrief = !_job.Running && !CanGenerate && _job.Status != "paused";
-            if (needsBrief) text += " 如需新照片，请重新准备描述。";
-            if (_job.Status is "failed" or "uncertain") tone = PanelTone.Error;
-            else if (_job.Status == "paused" || needsBrief) tone = PanelTone.Attention;
-        }
+        else if (_job?.Status == "completed")
+            text = _brief != null && _job.RequestId == _brief.Id ? "再次生成请重新准备描述。" : "";
+        else if (_job?.Status is "failed" or "uncertain") tone = PanelTone.Error;
+        else if (_job?.Status == "paused") tone = PanelTone.Attention;
         bool controls = _jobKnown && !CommandInFlight;
         _panel.SetJobState(text, CanGenerate, controls && _job?.CanStop == true, controls && _job?.CanResume == true, tone);
     }
@@ -130,7 +127,7 @@ public sealed partial class Plugin
             _nextCatalog = now + 2;
         }
         // Connect already returns the catalog. Keep settings available without a bound save.
-        bool connecting = _connectTask != null || (_context == null && _pendingKit != null) ||
+        bool connecting = _connectTask != null || (_context == null && _pendingProfile != null) ||
             (_connectWhenReady && _careerTask != null);
         if (_catalogTask == null && now >= _nextCatalog && !connecting)
             _catalogTask = _client.Providers(_catalog);

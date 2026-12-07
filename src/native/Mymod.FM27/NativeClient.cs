@@ -17,9 +17,9 @@ internal sealed partial class NativeClient
     private readonly string _sessionId = Guid.NewGuid().ToString("N");
 
     internal sealed record Context(string ViewId, string PlayerKey, string Name, string PlayerId, string SaveContext, string LoadId,
-        GenerationCatalog Catalog);
+        GenerationCatalog Catalog, string? PortraitTarget);
     internal sealed record Portraits(PanelCandidate[] Candidates, bool HasReference, bool CanRestoreOriginal, bool OriginalActive);
-    internal sealed record Brief(string Id, string Text, string KitSummary, string PortrayalSummary);
+    internal sealed record Brief(string Id, string Text, string KitSummary, string PortrayalSummary, string? PortraitTarget);
     internal sealed record Kit(string Summary, string? Club, bool HasOverride, byte[]? Thumbnail);
     internal sealed record Imported(Portraits Portraits, int Count, string[] Errors);
     internal sealed record Applied(Context Context, string? CandidateId, string TargetId, string OperationId);
@@ -29,6 +29,21 @@ internal sealed partial class NativeClient
 
     internal Task<Career> BeginCareer(string loadId) =>
         CareerPost("begin", new { session_id = _sessionId, load_id = loadId, game_version = "FM27" });
+
+    internal async Task<bool> VerifyReload(string loadId, string path, string name)
+    {
+        try
+        {
+            using var result = await Post("api/native/career/verify-reload",
+                new { session_id = _sessionId, load_id = loadId, save_path = path, load_name = name }).ConfigureAwait(false);
+            return result.RootElement.GetProperty("matches").GetBoolean();
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or InvalidOperationException)
+        {
+            Plugin.Instance?.Log.LogWarning("Reload comparison unavailable: " + error.Message);
+            return false;
+        }
+    }
 
     internal Task<Career> ResolveCareer(string loadId, string path, string name) =>
         CareerPost("resolve", new { session_id = _sessionId, load_id = loadId, save_path = path, load_name = name });
@@ -82,7 +97,7 @@ internal sealed partial class NativeClient
         string selected = body.GetProperty("save_context").GetString()!;
         if (selected != save) throw new InvalidOperationException("后台识别的生涯已变化。");
         return new Context(viewId, body.GetProperty("player_key").GetString()!, name, id, selected, loadId,
-            ParseCatalog(body.GetProperty("generation_catalog")));
+            ParseCatalog(body.GetProperty("generation_catalog")), body.GetProperty("portrait_target_id").GetString());
     }
 
     internal async Task Release(string? viewId, Task? connecting = null)
@@ -180,7 +195,9 @@ internal sealed partial class NativeClient
             "neutral" => "人物表现：属性特点未拉开差异，使用自然姿态。",
             _ => "人物表现：已结合球员属性生成。"
         };
-        return new Brief(body.GetProperty("id").GetString()!, body.GetProperty("text").GetString()!, kitSummary, portrayalSummary);
+        var snapshot = body.GetProperty("player_snapshot");
+        return new Brief(body.GetProperty("id").GetString()!, body.GetProperty("text").GetString()!, kitSummary, portrayalSummary,
+            snapshot.TryGetProperty("portrait_target_id", out var target) ? target.GetString() : null);
     }
 
     internal async Task<(string RequestId, string Directory)> Export(Context context, string requestId)

@@ -52,6 +52,27 @@ class CareerRuntimeTests(unittest.TestCase):
         return self.bridge.context({'view_id': 'view-' + load, 'session_id': 'session', 'load_id': load,
                                     'game_version': 'FM27', 'name': '球员' + uid, 'player_id': uid})
 
+    def test_reload_checks_current_files_without_activating_previous_career(self):
+        self.recognize('first')
+        self.career('begin', 'reload', game_version='FM27')
+        self.switch.reset_mock()
+        def verify(name):
+            return self.career('verify-reload', 'reload', save_path=str(self.root / name), load_name=name)
+        with patch('mymod.careers.matches_loaded_world', return_value=True) as check:
+            self.assertFalse(verify('unknown.fm')['matches'])
+            check.assert_not_called()
+            self.assertTrue(verify('first.fm')['matches'])
+            self.assertEqual(self.career('status', 'reload')['status'], 'loading')
+            def switch_during_read(_):
+                self.career('begin', 'next', game_version='FM27')
+                return True
+            check.side_effect = switch_during_read
+            self.assertFalse(verify('first.fm')['matches'])
+            with self.assertRaises(ValueError):
+                verify('first.fm')
+            self.assertEqual(check.call_count, 2)
+        self.assertFalse(any(c.kwargs['career_key'] for c in self.switch.call_args_list))
+
     def save_event(self, loaded, name, save_id):
         path = self.root / (name + '.fm')
         path.touch()

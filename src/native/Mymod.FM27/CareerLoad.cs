@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using System.Xml.Linq;
 using FM.UI;
 using HarmonyLib;
@@ -16,8 +17,12 @@ internal sealed record CareerLoad(string LocalName, string Folder, string Extens
     private const string GameWorld = "b592599db3a225f4a9902593fc8553c9";
     private const string FantasyDraft = "1a0045afacfcde946af065d6066932bd";
     private const string Intro = "41a4d0280821f304bae5891ac367fbcd";
-    private static readonly string PublishedPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Sports Interactive", "Football Manager 27", "Preferences", "version 6", "last_saved_game.xml");
+    private static readonly string DataRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Sports Interactive", "Football Manager 27");
+    private static readonly string PublishedPath = Path.Combine(DataRoot, "Preferences", "version 6", "last_saved_game.xml");
+    private static readonly string WorldArchive = Path.Combine(DataRoot, "Temporary", "competition_archive.obs");
+    private readonly long _beforeArchive = File.GetLastWriteTimeUtc(WorldArchive).Ticks;
+    private (string Path, int Scene, long Written, Task<bool> Match)? _reload;
     // Match the same live interop wrapper without keeping an FM record alive or reusing a raw address.
     private static (string Path, WeakReference<Record> Record)? _selected;
     internal static void Install()
@@ -50,7 +55,7 @@ internal sealed record CareerLoad(string LocalName, string Folder, string Extens
 
     internal static long PublishedWrite => File.GetLastWriteTimeUtc(PublishedPath).Ticks;
 
-    internal string? ConfirmedPath()
+    internal string? ConfirmedPath(NativeClient? client = null, string? loadId = null)
     {
         var scene = SceneManager.GetActiveScene();
         if (scene.handle == FromScene || scene.name is not (GameWorld or FantasyDraft) || !scene.isLoaded ||
@@ -67,7 +72,23 @@ internal sealed record CareerLoad(string LocalName, string Folder, string Extens
                 if (!Path.IsPathFullyQualified(Folder) || !string.Equals(path, Path.GetFullPath(Path.Combine(Folder, LocalName + Extension)),
                     StringComparison.OrdinalIgnoreCase)) return null;
             }
-            else if (PublishedWrite == PreviousWrite) return null;
+            else if (PublishedWrite == PreviousWrite)
+            {
+                // Reloading the same list entry need not rewrite preferences. Only
+                // this load may consume the asynchronous, read-only comparison.
+                if (client == null || loadId == null || !File.Exists(path)) return null;
+                if (_reload == null)
+                {
+                    if (File.GetLastWriteTimeUtc(WorldArchive).Ticks <= _beforeArchive) return null;
+                    _reload = (path, scene.handle, File.GetLastWriteTimeUtc(path).Ticks,
+                        client.VerifyReload(loadId, path, LocalName + Extension));
+                    return null;
+                }
+                var check = _reload.Value;
+                if (check.Scene != scene.handle || check.Path != path || !check.Match.IsCompletedSuccessfully ||
+                    !check.Match.Result || check.Written != File.GetLastWriteTimeUtc(path).Ticks) return null;
+                Plugin.Instance?.Log.LogInfo("Reload verified against FM history: " + path);
+            }
             return File.Exists(path) ? path : null;
         }
         catch (Exception error) when (error is IOException or System.Xml.XmlException or UnauthorizedAccessException)

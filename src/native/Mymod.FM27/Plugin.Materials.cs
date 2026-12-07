@@ -17,7 +17,7 @@ public sealed partial class Plugin
     private SelectedImage? _kitFile;
     private Texture2D? _pendingKitTexture, _savedKitTexture;
 
-    private bool Busy => _pendingKit != null || _prepareTask != null || _listTask != null || _importTask != null || _deletion != null ||
+    private bool Busy => _pendingProfile != null || _prepareTask != null || _listTask != null || _importTask != null || _deletion != null ||
         _applyTask != null || _refreshing != null || _reportTask != null || _pickerTask != null ||
         _kitPreviewTask != null || _kitTask != null || _exportTask != null;
 

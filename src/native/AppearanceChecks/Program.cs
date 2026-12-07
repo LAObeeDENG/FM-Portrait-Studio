@@ -12,6 +12,34 @@ void Equal<T>(string check, T actual, T expected)
 }
 
 const string id = "5101", address = "newgen_5101", description = "fixture";
+Equal("bound database ID", PlayerId.Parse("28127875"), "28127875");
+Equal("numeric ID normalization", PlayerId.Parse("005101"), "5101");
+Equal("prefixed player ID", PlayerId.Parse("r-28127875"), "28127875");
+Equal("formatted profile ID", PlayerId.FromLabel("ID：r-28127875"), "28127875");
+Equal("numeric profile ID", PlayerId.FromLabel("ID: 5101"), "5101");
+Equal("actual newgen resource", PlayerId.FromNewgen("newgen_28127875"), "28127875");
+foreach (var invalid in new[] { null, "0", "r-", "r-0", "r-001", "-1", "5101abc", "12345678901234567890" })
+    Equal("reject malformed profile ID", PlayerId.Parse(invalid), null);
+foreach (var invalid in new[] { "UID: 5101", "ID: 51,000", "ID: 5101abc", "ID: 5101-9" })
+    Equal("no partial label ID", PlayerId.FromLabel(invalid), null);
+foreach (var invalid in new[] { "person_5101", "newgen_r-5101", "newgen_5101x", "newgen_05101", "newgen_0", null })
+    Equal("reject unrelated portrait", PlayerId.FromNewgen(invalid), null);
+var images = new PortraitSelection<string>();
+images.AddStock("photo");
+Equal("visible stock photo", images.Image, "photo");
+Equal("stock photo has no conflict", images.Conflict, false);
+images.AddNewgen(null);
+Equal("hidden newgen blocks numeric photo and silhouette", images.Conflict, true);
+Equal("hidden newgen has no usable image", images.Image, null);
+images.AddNewgen("visible");
+images.AddNewgen(null);
+images.AddStock("photo");
+Equal("unique visible newgen takes priority", images.Image, "visible");
+Equal("unique visible newgen resolved", images.Conflict, false);
+images.AddNewgen("duplicate");
+images.AddStock("photo");
+Equal("two visible newgens block silhouette", images.Conflict, true);
+Equal("no duplicate image used for reference", images.Image, null);
 Equal("numeric cache key", AppearanceValues.CanDecode(id, address, id, address, true, description), true);
 Equal("resource cache key", AppearanceValues.CanDecode(id, address, address, id, true, description), true);
 foreach (var wrong in new[] { "51010", "005101", "newgen_51010", "newgen_x5101", "person_5101", null })

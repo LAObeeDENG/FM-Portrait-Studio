@@ -25,21 +25,22 @@ internal sealed record OriginalPortrait(string ResourceId, Texture Source, Textu
     }
 
     // The caller supplies only the verified profile subtree, once per read.
-    internal static GameImage? Find(VisualElement scope, string id)
+    internal static PortraitSelection<GameImage> Find(VisualElement scope, string id)
     {
-        GameImage? found = null;
+        var result = new PortraitSelection<GameImage>();
+        string person = "person_" + id, newgen = "newgen_" + id;
         foreach (var element in Plugin.Elements(scope))
         {
             var image = element.TryCast<GameImage>();
-            if (image == null || !AppearanceValues.CurrentResource(id, image.m_imageAddressableID) ||
-                !Displayed(image)) continue;
-            if (found != null) return null;
-            found = image;
+            if (image == null) continue;
+            var address = image.m_imageAddressableID;
+            if (address == newgen) result.AddNewgen(Displayed(image) ? image : null);
+            else if (address == person && Displayed(image)) result.AddStock(image);
         }
-        return found;
+        return result;
     }
 
-    private static bool Displayed(VisualElement image)
+    internal static bool Displayed(VisualElement image)
     {
         var bounds = image.worldBound;
         var clip = image.worldClip;

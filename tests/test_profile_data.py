@@ -35,6 +35,28 @@ class RuntimeProfileDataTests(unittest.TestCase):
             self.assertFalse(_confirmed_newgen(wrong))
             self.assertIsNone(confirmed_witness(wrong))
 
+    def test_regenerated_false_requires_exact_person_and_cannot_override_newgen(self):
+        evidence = 'Person.UniqueId=5101;Person.Regenerated=false'
+        profile = {'portrait_target_id': '5101', 'is_newgen': False, 'portrait_evidence': evidence}
+        for invalid in (evidence.replace('5101', '51010'), evidence.replace('false', 'true'),
+                        evidence.replace('false', '0'), evidence.replace('false', 'False'), evidence + ' '):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.bind({**profile, 'portrait_evidence': invalid})
+        for flag in ('false', 0, None):
+            with self.subTest(flag=flag), self.assertRaises(ValueError):
+                self.bind({**profile, 'is_newgen': flag})
+        with self.assertRaises(ValueError):
+            self.bind({**profile, 'portrait_target_id': 'r-5101', 'is_newgen': True})
+        player = self.bind(profile)
+        self.assertEqual(player['portrait_target_id'], '5101')
+        self.assertIs(player['is_newgen'], False)
+        self.assertEqual(player['provenance']['fields']['portrait_target_id']['evidence'], evidence)
+        self.bind({'portrait_target_id': 'r-5101', 'is_newgen': True, 'portrait_evidence': self.evidence})
+        known = self.bind(profile)
+        self.assertEqual(known['portrait_target_id'], 'r-5101')
+        self.assertIs(known['is_newgen'], True)
+        self.assertEqual(known['portrait_evidence'], self.evidence)
+
     def test_legacy_schema_one_empty_containers_survive_the_next_read(self):
         key = self.bind({})['key']
         previous = self.store._player(key)
@@ -326,7 +348,14 @@ class RuntimeProfileDataTests(unittest.TestCase):
     def test_contradictory_portrait_resource_does_not_commit_partial_fields(self):
         self.bind({"club": "原测试队"})
         before = self.store.state()
-        for target, flag, evidence in (("r-5102", True, self.evidence), ("r-5101", False, self.evidence),
+        for target, flag, evidence in (("5101", False, None),
+                                       ("5101", False, "Person.UniqueId=51010;PersonPicture.PersonImage=person_default"),
+                                       ("5101", False, "PersonPicture.PersonImage=person_default"),
+                                       ("5101", False, "Person.UniqueId=5101;PersonPicture.PersonImage=person_default "),
+                                       ("5101", False, "Person.UniqueId=5101"),
+                                       ("5101", False, "SI.UI.Image.m_imageAddressableID=person_9999"),
+                                       ("5101", False, "person_5101"), ("5101", False, self.evidence),
+                                       ("r-5102", True, self.evidence), ("r-5101", False, self.evidence),
                                        ("r-5101", True, ""), ("r-5101", True,
                                        "PersonPicture.PersonImage.m_imageAddressableID=newgen_9999")):
             with self.subTest(target=target, flag=flag, evidence=evidence), self.assertRaises(ValueError):

@@ -2,6 +2,7 @@
 from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
+import os
 import struct
 import sys
 import warnings
@@ -24,11 +25,32 @@ def confirmed_witness(player):
     return None
 
 
-def probe_career(path, witness_ids=(), *, known_snapshot_ids=()):
-    """Read a snapshot; only request the expensive player table when witnesses are needed."""
+def _load_reader():
     reader_dir = str(PROJECT_ROOT / 'local/tools/offline-reader')
     if reader_dir not in sys.path:
         sys.path.insert(0, reader_dir)
+
+
+def matches_loaded_world(path):
+    """Check FM's extracted history, never assign a career from these members."""
+    _load_reader()
+    from fmsave._container import read_index, read_section
+
+    temp = Path(os.environ['LOCALAPPDATA']) / 'Sports Interactive' / 'Football Manager 27' / 'Temporary'
+    index = read_index(path)
+    for name in ('player_stats_hist_dt', 'injury_histories_dt', 'person_record_history_dt'):
+        member = index.sections.get(name)
+        file = temp / (name + '.cmt')
+        if (not member or member.extension != '.cmt' or not file.is_file()
+                or not 0 < member.decompressed_size == file.stat().st_size <= 32 * 1024 * 1024
+                or read_section(index, name) != file.read_bytes()):
+            return False
+    return True
+
+
+def probe_career(path, witness_ids=(), *, known_snapshot_ids=()):
+    """Read a snapshot; only request the expensive player table when witnesses are needed."""
+    _load_reader()
     import fmsave
     from fmsave._container import read_index, read_section
     from fmsave._version import read_save_info

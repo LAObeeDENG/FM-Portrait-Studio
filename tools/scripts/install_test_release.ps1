@@ -119,10 +119,11 @@ function Get-UnityCache([bool]$NewHost) {
     if (!$NewHost) {
         $core = Join-Path $gameRoot 'BepInEx\interop\UnityEngine.CoreModule.dll'
         if ((Test-UpdatePath $core $false) -or !(Test-StockHost) -or (Test-OtherPlugins)) { return }
-        if (!$restoreProxy -and (File-Sha256 (Join-Path $gameRoot 'winhttp.dll')) -ne $hashByPath['host/winhttp.dll']) { return }
+        if (!$restoreProxy -and ($doorstopEntry.Name -ne 'winhttp.dll' -or
+            (File-Sha256 (Join-Path $gameRoot 'winhttp.dll')) -ne $hashByPath['host/winhttp.dll'])) { return }
     }
     $unity = Join-Path $gameRoot 'UnityPlayer.dll'
-    if (!(Test-UpdatePath $unity $false)) { throw '游戏缺少 UnityPlayer.dll，请先在 Steam 验证游戏文件。' }
+    if (!(Test-UpdatePath $unity $false)) { throw '游戏缺少 UnityPlayer.dll，请在游戏平台验证游戏文件。' }
     $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($unity).FileVersion
     if ($version -notmatch '^6000\.3\.18(?:\.|$)') {
         if ($NewHost) { throw '当前 Unity 版本尚未验证，未启用加载器。请核对 FM 版本。' }
@@ -186,9 +187,28 @@ function Save-UnityCache($Cache) {
     }
 }
 
+function Find-Doorstop {
+    # Official x64 Doorstop 4.5 (be.760) and 4.6 (be.793). Only 4.6 exports DXGI.
+    $v46 = '0F39399EBA05DEA9419781187AE2A6B0555AFCDF1859F1319B6213BE7729013B'
+    $known = @()
+    $other = @()
+    foreach ($name in 'winhttp.dll','version.dll','dxgi.dll') {
+        $path = Join-Path $gameRoot $name
+        if (!(Test-UpdatePath $path $false)) { continue }
+        $hash = File-Sha256 $path
+        if ($hash -eq $v46 -or ($name -ne 'dxgi.dll' -and $hash -eq $hashByPath['host/winhttp.dll'])) {
+            $known += $name
+        } else {
+            $other += "$name ($($hash.Substring(0,12)))"
+        }
+    }
+    if ($known.Count -gt 1) { throw "发现多个 Doorstop 启动文件：$($known -join '、')。请保留文件并反馈这段记录。" }
+    # Unrelated overlays can ship their own dxgi.dll. Never modify them.
+    return @{ Name=$known[0]; Other=($other -join '、') }
+}
+
 function Assert-FriendHost([string]$ProxyPath) {
     $doorstop = Join-Path $gameRoot 'doorstop_config.ini'
-    $proxy = if ($ProxyPath) { $ProxyPath } else { Join-Path $gameRoot 'winhttp.dll' }
     $build = $null
     foreach ($name in 'BepInEx.Core','BepInEx.Unity.IL2CPP','BepInEx.Unity.Common','BepInEx.Preloader.Core') {
         $version = Get-HostAssembly $name
@@ -205,10 +225,17 @@ function Assert-FriendHost([string]$ProxyPath) {
         $harmony -lt [version]'2.10.2.0' -or $harmony.Major -ne 2) {
         throw "当前依赖版本暂不支持（Il2CppInterop $interop，Harmony $harmony）。已保留原补丁。"
     }
-    # Official x64 Doorstop shipped with be.760 and be.793 respectively.
-    $proxies = @($hashByPath['host/winhttp.dll'], '0F39399EBA05DEA9419781187AE2A6B0555AFCDF1859F1319B6213BE7729013B')
-    if (!(Test-UpdatePath $proxy $false) -or (File-Sha256 $proxy) -notin $proxies) {
-        throw '无法确认启动组件 winhttp.dll，已保留原补丁。请提供原补丁名称和版本。'
+    $entry = $doorstopEntry.Name
+    if ($ProxyPath) {
+        if ($entry -or (File-Sha256 $ProxyPath) -ne $hashByPath['host/winhttp.dll']) {
+            throw '启动文件已变化，未恢复停用的加载器。'
+        }
+        $entry = 'winhttp.dll'
+    }
+    if (!$entry) {
+        $reason = if ($doorstopEntry.Other) { "未识别 Doorstop 版本：$($doorstopEntry.Other)" }
+                  else { '未找到启动文件 winhttp.dll、version.dll 或 dxgi.dll' }
+        throw "$reason。BepInEx $($build.Split('+')[0])，Il2CppInterop $interop。请反馈这段记录和现有插件的名称、版本或下载链接，无需删除文件。"
     }
     $general = Get-UpdateIni $doorstop 'General'
     if (($general.target_assembly -replace '/', '\') -ne 'BepInEx\core\BepInEx.Unity.IL2CPP.dll') {
@@ -225,7 +252,7 @@ function Assert-FriendHost([string]$ProxyPath) {
             throw '现有插件加载器的运行组件不完整，已保留，请联系测试包提供者核对。'
         }
     }
-    Write-Host "复用已有 BepInEx $($build.Split('+')[0])，保留公共组件和配置。"
+    Write-Host "复用已有 BepInEx $($build.Split('+')[0])（$entry），保留公共组件和配置。"
 }
 
 function Install-Package {
@@ -256,6 +283,7 @@ if (!$runtimeFiles.Contains('run.py') -or !$runtimeFiles.Contains('python/python
     throw '安装包不完整，请重新解压。'
 }
 . (Join-Path $PSScriptRoot 'Update.ps1')
+$doorstopEntry = Find-Doorstop
 
 $stamp = (File-Sha256 (Join-Path $PSScriptRoot 'FILES.sha256')) + "`n" + $gameRoot.ToUpperInvariant()
 $prior = if ([IO.File]::Exists($marker)) { [IO.File]::ReadAllText($marker) } else { '' }
@@ -271,10 +299,13 @@ $doorstop = Join-Path $gameRoot 'doorstop_config.ini'
 $ownerText = "FM-Portrait-Studio-host-v1`n$gameRoot`n" + $hashByPath['host/winhttp.dll']
 $restoreProxy = $false
 $installHost = if ($retry) { $prior.EndsWith("`nnew") } else {
-    !((Test-Path -LiteralPath (Join-Path $gameRoot 'BepInEx')) -or
+    !($doorstopEntry.Name -or (Test-Path -LiteralPath (Join-Path $gameRoot 'BepInEx')) -or
         (Test-Path -LiteralPath $proxy) -or (Test-Path -LiteralPath $doorstop))
 }
 if ($installHost) {
+    if ($doorstopEntry.Name -and $doorstopEntry.Name -ne 'winhttp.dll') {
+        throw '发现其他 Doorstop 入口，已停止上次安装。请保留文件并反馈安装记录。'
+    }
     foreach ($relative in $hostFiles) {
         $to = Join-Path $gameRoot $relative
         if ((Test-Path -LiteralPath $to) -and (File-Sha256 $to) -ne $hashByPath["host/$relative"]) {
@@ -282,7 +313,7 @@ if ($installHost) {
         }
     }
 } else {
-    if (!(Test-UpdatePath $proxy $false) -and (Test-UpdatePath $parkedProxy $false) -and
+    if (!$doorstopEntry.Name -and !(Test-UpdatePath $proxy $false) -and (Test-UpdatePath $parkedProxy $false) -and
         (Test-UpdatePath $ownerPath $false) -and [IO.File]::ReadAllText($ownerPath) -eq $ownerText -and
         (File-Sha256 $parkedProxy) -eq $hashByPath['host/winhttp.dll'] -and (Test-StockHost) -and !(Test-OtherPlugins)) {
         Assert-FriendHost $parkedProxy
@@ -391,7 +422,7 @@ if ($installHost -and !(Test-Path -LiteralPath $proxy)) {
 }
 Publish-PackFile 'plugin/Mymod.FM27.dll' $dllPath
 [IO.File]::Delete($marker)
-Write-Host '安装完成。正常从 Steam 启动 FM，载入生涯后在球员页面打开“生成头像”。'
+Write-Host '安装完成。正常启动 FM，载入生涯后在球员页面打开“生成头像”。'
 Write-Host '首次启动仍需生成游戏接口，请耐心等待。'
 }
 
@@ -407,6 +438,9 @@ try {
     }
     Install-Package
     if ($Install) { Write-Host ('卸载时请双击：' + (Join-Path $runtime '卸载头像工具.exe')) }
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 1
 } finally {
     foreach ($archive in $archives.Values) { $archive.Dispose() }
     if ($entered) { $gate.ReleaseMutex() }

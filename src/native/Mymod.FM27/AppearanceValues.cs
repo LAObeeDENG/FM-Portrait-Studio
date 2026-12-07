@@ -3,6 +3,30 @@ using System.Globalization;
 
 namespace Mymod.FM27;
 
+// Hidden newgen controls rule out a stock photo. Only a unique visible one
+// can supply appearance data or a reference texture.
+internal struct PortraitSelection<T> where T : class
+{
+    private bool _hasNewgen;
+    private int _visible;
+    internal T? Image { get; private set; }
+    internal bool Conflict => _hasNewgen && _visible != 1;
+
+    internal void AddStock(T image)
+    {
+        if (!_hasNewgen) Image ??= image;
+    }
+
+    internal void AddNewgen(T? visible)
+    {
+        if (!_hasNewgen) Image = null;
+        _hasNewgen = true;
+        if (visible == null) return;
+        _visible++;
+        Image = _visible == 1 ? visible : null;
+    }
+}
+
 // Pure checks and display text for the public FM27 portrait data. Unknown enum
 // names (including numeric fallbacks from Enum.ToString) do not yield a fact.
 internal static class AppearanceValues

@@ -12,6 +12,7 @@ namespace Mymod.FM27;
 internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (string? Name, string? Id) Identity)
 {
     internal VisualElement MenuHeader { get; init; } = Header;
+    internal VisualElement? IdControl { get; private init; }
     // The idle poll may reuse control locations briefly, never their contents.
     // An action or a completed backend task always performs the full ambiguity check.
     private sealed record Anchors(VisualElement Name, VisualElement Id, VisualElement Marker, long Until);
@@ -34,6 +35,7 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
         var header = Unique(root, "ReportHeader", out bool multiple);
         if (multiple) return null;
         VisualElement? menuHeader = null;
+        VisualElement? menuBinding = null;
         string? menuId = null;
         // FM can put the report header outside the topmost content panel.
         if (header != null && panel != null && !panel.Contains(header))
@@ -49,6 +51,7 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
                 var moved = Unique(report, "MovedPlayerReportHeader", out multiple);
                 if (multiple) return null;
                 menuHeader = header;
+                menuBinding = binding;
                 menuId = idValue;
                 header = moved ?? header;
             }
@@ -68,13 +71,13 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
             Plugin.BoundName(anchors.Name) is string name && Plugin.BoundId(anchors.Id) is string id)
         {
             _anchors = anchors;
-            page = new PlayerPage(scope, header, (name, id));
+            page = new PlayerPage(scope, header, (name, id)) { IdControl = anchors.Id };
         }
         page ??= Read(scope, header, menuHeader != null);
         if (menuHeader != null)
         {
             if (page == null || page.Identity.Id != menuId || string.IsNullOrWhiteSpace(page.Identity.Name)) return null;
-            return header == menuHeader ? page : page with { MenuHeader = menuHeader };
+            return header == menuHeader ? page : page with { MenuHeader = menuHeader, IdControl = menuBinding };
         }
         if (panel != null && page != null)
         {
@@ -118,7 +121,7 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
             {
                 if (id != null && id != value) return null;
                 id = value;
-                idControl = item;
+                idControl ??= item;
             }
             if (marker != null || !Shown(item)) continue;
             if (item.name == "report-player-banner-max") marker = item;
@@ -134,7 +137,73 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
         if (marker == null || (requireBinding && idControl == null)) return null;
         if (nameControl != null && idControl != null)
             _anchors = new Anchors(nameControl, idControl, marker, Environment.TickCount64 + 2000);
-        return new PlayerPage(scope, header, (name, id ?? Plugin.VisibleId(header)));
+        if (id == null && nameControl != null)
+        {
+            id = Plugin.VisibleId(header);
+            if (HeaderPortrait(header) is {} image &&
+                PlayerId.FromNewgen(image.m_imageAddressableID) is string resourceId)
+            {
+                if (id != null && id != resourceId) return null;
+                // A replacement photo still belongs to this resource, even if FM
+                // no longer has a 3D texture or appearance description in cache.
+                if (id == null && OriginalPortrait.Displayed(image) &&
+                    (image.sprite != null ? image.sprite.name != "none" && image.sprite.texture != null : image.image != null))
+                    id = resourceId;
+            }
+        }
+        return new PlayerPage(scope, header, (name, id)) { IdControl = idControl };
+    }
+
+    internal static SI.UI.Image? HeaderPortrait(VisualElement header) =>
+        Unique(header, "PersonPicture", out _) is {} picture
+            ? Unique(picture, "PersonImage", out _)?.TryCast<SI.UI.Image>() : null;
+
+    private static IReadOnlyNode? PanelPerson(GamePanel panel)
+    {
+        var key = panel.Key;
+        if (!key.IsValid() || !GameSubsystems.TryGet<Bindings>(out var bindings) || bindings == null ||
+            !bindings.TryGetNode(ref key, out var scope) || scope == null) return null;
+        var person = Child(scope, "person");
+        if (person == null) return null;
+        var alias = person.Alias;
+        if (!alias.IsValid()) return person;
+        return bindings.TryGetNode(ref alias, out var target) ? target : null;
+    }
+
+    // FM uses the same silhouette for many players. Resolve objectID back to
+    // the header's actual Person.UniqueId before accepting that shared image.
+    internal TypedValue? BoundPerson(string id)
+    {
+        if (IdControl?.TryCast<IBindableComponent>()?.GetView() is not {} view ||
+            !GameSubsystems.TryGet<Bindings>(out var bindings) || bindings == null) return null;
+        var key = view.Key;
+        if (!bindings.TryGetNode(ref key, out var scope) || scope == null ||
+            Child(scope, "objectID") is not {} objectId) return null;
+        var uid = PersonUid(bindings, objectId);
+        return uid != null && PlayerId.Parse(uid.Value?.AsString()) == id ? uid.Parent?.Value : null;
+    }
+
+    internal static IReadOnlyNode? PersonUid(Bindings bindings, IReadOnlyNode objectId)
+    {
+        var source = BindingUtils.ResolveAliasSource(bindings, objectId.Key);
+        if (!source.IsValid() || !bindings.TryGetNode(ref source, out var uid) || uid == null ||
+            !string.Equals(uid.Name, "UniqueId", StringComparison.OrdinalIgnoreCase)) return null;
+        var person = uid.Parent?.Value;
+        return person != null && !person.IsNull && person.DataType?.FullName == typeof(FM.UI.PersonReference).FullName
+            ? uid : null;
+    }
+
+    internal (bool Newgen, string Evidence)? PortraitTarget(string id, SI.UI.Image? image)
+    {
+        if (Identity.Id != id) return null;
+        const string source = "SI.UI.Image.m_imageAddressableID=";
+        var address = image?.m_imageAddressableID;
+        if (AppearanceValues.CurrentResource(id, address)) return (true, source + address);
+        if (address == "person_" + id) return (false, source + address);
+        if (HeaderPortrait(Header) is not {} portrait ||
+            portrait.m_imageAddressableID != "person_default" || portrait.sprite?.name != "none" ||
+            BoundPerson(id) == null) return null;
+        return (false, $"Person.UniqueId={id};PersonPicture.PersonImage=person_default");
     }
 
     // Only inspect already materialised person fields. Never subscribe, retain a game
@@ -143,15 +212,7 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
     {
         try
         {
-            var key = panel.Key;
-            if (!key.IsValid() || !GameSubsystems.TryGet<Bindings>(out var bindings) || bindings == null ||
-                !bindings.TryGetNode(ref key, out var scope) || scope == null) return;
-            var person = Child(scope, "person");
-            if (person != null)
-            {
-                var alias = person.Alias;
-                if (alias.IsValid() && bindings.TryGetNode(ref alias, out var target)) person = target;
-            }
+            var person = PanelPerson(panel);
             string? type = person?.Value?.DataType?.FullName;
             string? id = null, name = null;
             if (person != null && type == typeof(FM.UI.PersonReference).FullName)

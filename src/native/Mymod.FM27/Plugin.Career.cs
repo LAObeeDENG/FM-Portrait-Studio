@@ -24,6 +24,7 @@ public sealed partial class Plugin
         _ => PanelTone.Normal
     };
     private float _nextCareerCheck;
+    private float _pathHintAt = float.PositiveInfinity;
     private Task<NativeClient.Career>? _careerTask;
     private Task? _lastBegin;
     private GamePortraits? _careerScan;
@@ -120,6 +121,7 @@ public sealed partial class Plugin
         _loadId = Guid.NewGuid().ToString("N");
         _load = load;
         _worldScene = null;
+        _pathHintAt = float.PositiveInfinity;
         _loadedPath = null;
         _careerId = _snapshotId = _lastSaveTarget = null;
         CareerSave.Reset();
@@ -177,7 +179,11 @@ public sealed partial class Plugin
         if (_worldScene == null && CareerLoad.IsWorld())
         {
             int scene = SceneManager.GetActiveScene().handle;
-            if (scene != _load?.FromScene) _worldScene = scene;
+            if (scene != _load?.FromScene)
+            {
+                _worldScene = scene;
+                _pathHintAt = Time.unscaledTime + 5;
+            }
         }
         CareerSave.Tick(this);
         PollSavedFiles();
@@ -224,7 +230,7 @@ public sealed partial class Plugin
                 _careerMessage = _careerState == "loading" && _loadedPath == null
                     ? _load == null
                         ? "正在等候 FM 确认当前存档。新生涯保存后会自动连接。"
-                        : "尚未确认存档路径。可从“浏览”重新载入，或在游戏里另存副本。"
+                        : "正在识别当前生涯…"
                     : response.Message;
                 _activeSave = _careerState == "ready" ? response.SaveContext : null;
                 if (_careerState == "ready")
@@ -268,11 +274,18 @@ public sealed partial class Plugin
         if (_careerState == "loading" && (_load != null || _loadedPath != null))
         {
             _nextCareerCheck = Time.unscaledTime + 0.5f;
-            _loadedPath ??= _load?.ConfirmedPath();
+            _loadedPath ??= _load?.ConfirmedPath(_client, _loadId);
             if (_loadedPath != null)
             {
                 Log.LogInfo("Confirmed loaded save: " + _loadedPath);
                 _careerTask = _client.ResolveCareer(_loadId, _loadedPath, Path.GetFileName(_loadedPath));
+            }
+            else if (Time.unscaledTime >= _pathHintAt)
+            {
+                _pathHintAt = float.PositiveInfinity;
+                _careerMessage = "未确认存档路径，请从“浏览”载入或另存副本。";
+                if (_connectWhenReady) _panel.SetStatus(_careerMessage, PanelTone.Attention);
+                Log.LogInfo($"Career {_loadId}: waiting for a confirmed local path.");
             }
         }
         else if (_careerState == "retry")
