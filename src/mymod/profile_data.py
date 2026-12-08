@@ -1,8 +1,10 @@
 """Merge observed profile fields without turning manual additions into game facts."""
 from copy import deepcopy
+from datetime import date
 import re
 import unicodedata
 from .hair_models import observed_style
+from .models import age_on
 
 
 def silhouette_evidence(uid):
@@ -268,7 +270,7 @@ def merge_observed(player, raw, stamp, *, include_scores=False):
     return (result, values['football_profile'].get('attributes', {})) if include_scores else result
 
 
-def current_prompt_player(player, profile, scores):
+def current_prompt_player(player, profile, scores, saved=None, save_date=None):
     """Use the current page for team, position and visible scores while retaining known appearance."""
     football = profile.get('football_profile', {})
     attributes = {k: v for k, v in scores.items() if v is not None}
@@ -298,8 +300,42 @@ def current_prompt_player(player, profile, scores):
             evidence = metadata.get('evidence', '原生球员资料页读取')
             sources[path] = {'source': 'game_read', 'evidence': str(evidence)[:500],
                              'observed_at': provenance['runtime_observation']['observed_at']}
-    return {**player, 'club': club, 'football_profile': current, 'kit_reference': {},
-            'provenance': {**provenance, 'fields': sources}}
+    snapshot = {**player, 'club': club, 'football_profile': current, 'kit_reference': {},
+                'provenance': {**provenance, 'fields': sources}}
+    if saved:
+        _fill_saved_profile(snapshot, saved, profile.get('save_date') or save_date, profile.get('age'))
+    return snapshot
+
+
+def _fill_saved_profile(player, saved, live_date, live_age):
+    """Fill only the request. Saved birthdays must never become independent career witnesses."""
+    fields = player['provenance']['fields']
+
+    def record(path, column):
+        fields[path] = {'source': 'game_read', 'evidence': f"已核对存档 {saved['save_date']} · {column}"}
+
+    if not player['appearance'].get('height_cm') and saved.get('height_cm'):
+        player['appearance'] = {**player['appearance'], 'height_cm': saved['height_cm']}
+        record('appearance.height_cm', 'Player.height_cm')
+    if not player['football_profile'].get('position') and saved.get('position'):
+        player['football_profile']['position'] = saved['position']
+        record('football_profile.position', 'Player.natural_positions')
+
+    if live_age or fields.get('age', {}).get('source') in ('user_provided', 'game_screen'):
+        return
+    birthday = player.get('date_of_birth') or saved.get('date_of_birth')
+    current = live_date or saved.get('save_date')
+    if not birthday or not current:
+        return
+    age = age_on(date.fromisoformat(birthday), date.fromisoformat(current))
+    if not 0 <= age <= 100:
+        return
+    if not player.get('date_of_birth'):
+        record('date_of_birth', 'Player.birth_date')
+    if not live_date:
+        record('save_date', 'SaveInfo.game_date')
+    player.update(date_of_birth=birthday, save_date=current, age=age, age_basis='按存档日期与出生日期计算')
+    mark_derived_age(player)
 
 
 def mark_derived_age(player):

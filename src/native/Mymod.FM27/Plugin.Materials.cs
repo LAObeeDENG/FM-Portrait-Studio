@@ -10,6 +10,7 @@ public sealed partial class Plugin
 {
     private OriginalPortrait? _original;
     private Task<NativeClient.Kit>? _kitTask;
+    private string? _kitClub;
     private bool _kitChanged, _pickingKit;
     private Task<SelectedImage?>? _pickerTask;
     private Task<(string RequestId, string Directory)>? _exportTask;
@@ -67,8 +68,9 @@ public sealed partial class Plugin
         RequireIdle();
         if (!remove && _kitFile == null) throw new InvalidOperationException("请先选择并预览球衣图片。");
         CurrentPage(_context!, _viewId!);
+        if (string.IsNullOrWhiteSpace(_kitClub)) throw new InvalidOperationException("请重新打开面板确认球队。");
         _kitChanged = true;
-        _kitTask = _client.ChangeKit(_context!, remove ? null : _kitFile);
+        _kitTask = _client.ChangeKit(_context!, _kitClub, remove ? null : _kitFile);
         _panel.SetBusy(true);
     }
 
@@ -130,21 +132,30 @@ public sealed partial class Plugin
             try
             {
                 var kit = task.GetAwaiter().GetResult();
-                string summary = kit.Summary;
+                string summary = string.IsNullOrWhiteSpace(kit.Club) ? kit.Summary : kit.Club + " · " + kit.Summary;
                 try { if (kit.Thumbnail != null) thumbnail = DecodeImage(kit.Thumbnail); }
                 catch (Exception error)
                 {
                     summary += "（缩略图暂不可用）";
                     Log.LogWarning("Kit thumbnail: " + error.Message);
                 }
-                _panel.SetKit(summary, thumbnail, !string.IsNullOrWhiteSpace(kit.Club), kit.HasOverride);
+                _kitClub = kit.Club;
+                _panel.SetKit(summary, thumbnail, !string.IsNullOrWhiteSpace(kit.Club), kit.HasOverride, preservePrepared: !changed);
                 if (_savedKitTexture != null) UnityEngine.Object.Destroy(_savedKitTexture);
                 _savedKitTexture = thumbnail;
                 thumbnail = null;
                 DiscardPendingKit();
                 if (changed) _panel.SetStatus(kit.HasOverride ? "球队球衣已保存。" : "已移除上传款，恢复游戏球衣。");
             }
-            catch (Exception error) { _panel.SetStatus("球队球衣：" + error.Message, PanelTone.Error); }
+            catch (Exception error)
+            {
+                if (!changed)
+                {
+                    _kitClub = null;
+                    _panel.SetKit("未能确认球队，请重新准备描述。", null, false, false, preservePrepared: true);
+                }
+                _panel.SetStatus("球队球衣：" + error.Message, PanelTone.Error);
+            }
             finally
             {
                 if (thumbnail != null) UnityEngine.Object.Destroy(thumbnail);
@@ -164,6 +175,7 @@ public sealed partial class Plugin
     {
         _pickerTask = null; _kitPreviewTask = null; _kitTask = null; _exportTask = null;
         _kitChanged = false;
+        _kitClub = null;
         DiscardPendingKit();
         if (_savedKitTexture != null) UnityEngine.Object.Destroy(_savedKitTexture);
         if (_original != null) UnityEngine.Object.Destroy(_original.Preview);

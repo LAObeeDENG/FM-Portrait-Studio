@@ -268,7 +268,7 @@ function Update-FriendInstall {
         Assert-UpdatePlugin $allowed[$pluginKey]
         Assert-FriendHost
         $items = @(Get-UpdatePlan)
-        if ($Install) { Save-UnityCache (Get-UnityCache $false) }
+        if ($Install -and !$doorstopEntry.Multiple) { Save-UnityCache (Get-UnityCache $false) }
         if (!$items.Count) { Write-Host '程序已是当前版本，已核对完整性。'; return }
         Write-Host "识别到已有朋友版，须更新或修复 $($items.Count) 个程序文件。个人资料将保留。"
         if (!$Install) { Write-Host '预检通过。点击安装即可更新。'; return }

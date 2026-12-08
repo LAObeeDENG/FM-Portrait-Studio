@@ -235,9 +235,10 @@ internal sealed partial class NativeClient
         return Convert.FromBase64String(result.RootElement.GetProperty("image_base64").GetString()!);
     }
 
-    internal async Task<Kit> ChangeKit(Context context, SelectedImage? file)
+    internal async Task<Kit> ChangeKit(Context context, string expectedClub, SelectedImage? file)
     {
         using var result = await Post("api/native/team-kit", new { view_id = context.ViewId, player_key = context.PlayerKey,
+            expected_club = expectedClub,
             action = file == null ? "remove" : "upload", images = file == null ? Array.Empty<object>() : new[] { file.Payload() } });
         return await ParseKit(result.RootElement, context);
     }

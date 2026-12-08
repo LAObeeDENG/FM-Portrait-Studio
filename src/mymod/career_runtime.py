@@ -1,6 +1,6 @@
 """One loaded FM career; save parsing runs once per load, outside the Store lock."""
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 import json
 from pathlib import Path
 import re
@@ -10,8 +10,36 @@ import traceback
 from .career_portraits import switch_career_portraits
 from .careers import confirmed_witness
 from .fm import game_major
-from .saved_attributes import lookup_attributes, read_attribute_index, visible_fallback
+from .saved_attributes import (attribute_index, can_preload, file_fingerprint, index_players,
+                               lookup_attributes, read_attribute_index, visible_fallback)
 from .store import timestamp, write_json
+
+
+def _probe_load(path, ids, snapshots):
+    from .careers import probe_career
+    before = file_fingerprint(path)
+    rows = None
+
+    def collect(players):
+        nonlocal rows
+        try:
+            rows = index_players(players)
+        except Exception:
+            # Optional attributes must not invalidate independently verified witnesses.
+            traceback.print_exc()
+
+    probe = probe_career(path, ids, known_snapshot_ids=snapshots, on_players=collect)
+    if file_fingerprint(path) != before:
+        raise ValueError('识别期间存档已变化，请重新载入。')
+    return probe, rows
+
+
+def _preload(path, snapshot):
+    try:
+        return read_attribute_index(path, snapshot)
+    except Exception:
+        # Do not retain the parser traceback and its player table. Retry on demand.
+        return None
 
 
 def _rotation_family(path):
@@ -84,6 +112,7 @@ class CareerRuntime:
         self.path = store.root / 'careers.json'
         self.records = json.loads(self.path.read_text('utf-8')) if self.path.exists() else []
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='fm-career')
+        self.reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix='fm-attributes')
         self.current = None
         self.future = None
         self.attribute_future = None
@@ -171,10 +200,9 @@ class CareerRuntime:
             ids = set(uid for group in legacy.values() for uid in group)
             for record in self.records:
                 ids.update(record['witnesses'])
-            from .careers import probe_career
             self.current.update(status='resolving', save_path=str(path), legacy=legacy)
             snapshots = {snapshot for record in self.records for snapshot in record['snapshot_ids']}
-            self.future = self.executor.submit(probe_career, path, ids, known_snapshot_ids=snapshots)
+            self.future = self.executor.submit(_probe_load, path, ids, snapshots)
             return self._result()
 
     def status(self, session_id, load_id):
@@ -184,13 +212,13 @@ class CareerRuntime:
             if self.future and self.future.done():
                 future, self.future = self.future, None
                 try:
-                    self._finish(future.result())
+                    self._finish(*future.result())
                 except Exception as error:
                     traceback.print_exc()
                     self.current.update(status='error', message='生涯读取失败：' + str(error))
             return self._result()
 
-    def _finish(self, probe):
+    def _finish(self, probe, rows):
         from .careers import resolve_career
         resolved = resolve_career(probe, self.records, self.current.pop('legacy'))
         if resolved['status'] == 'ambiguous' or not resolved['career_id']:
@@ -211,6 +239,11 @@ class CareerRuntime:
                             snapshot_id=probe['snapshot_id'],
                             recognition=resolved['status'], status='refreshing' if self.current['refresh'] else 'ready',
                             message='已自动识别当前生涯。')
+        if rows is not None:
+            self.attribute_future = Future()
+            self.attribute_future.set_result(attribute_index(rows, probe))
+        elif can_preload():
+            self.attribute_future = self.reader.submit(_preload, self.current['save_path'], probe['snapshot_id'])
 
     def saved(self, session_id, load_id, career_id, parent_snapshot_id, save_path, save_id, scan_rotations=False,
               output_length=None, output_written_ticks=None):
@@ -320,6 +353,15 @@ class CareerRuntime:
                 raise ValueError('面板所属生涯已经变化，请重新打开。')
             return selected
 
+    def cached_profile(self, player_id, date_of_birth=None):
+        """Opening a panel must never start or wait for a roster read."""
+        with self.store.lock:
+            task = self.attribute_future
+            if not task or not task.done() or task.cancelled() or task.exception() or task.result() is None:
+                return None
+            source = {'player_id': str(player_id).removeprefix('r-')}
+            return lookup_attributes(task.result(), source, date_of_birth).get('profile')
+
     def player_attributes(self, session_id, load_id, player_id, date_of_birth=None):
         uid = str(player_id).removeprefix('r-')
 
@@ -331,13 +373,13 @@ class CareerRuntime:
         with self.store.lock:
             token = current_token()
             _, _, career, snapshot, path, revision = token
-            if self.attribute_future is None:
-                self.attribute_future = self.executor.submit(read_attribute_index, path, snapshot)
             task = self.attribute_future
+            if task is None or (task.done() and task.exception() is None and task.result() is None):
+                task = self.attribute_future = self.reader.submit(read_attribute_index, path, snapshot)
         # The backend can bind another view or observe a new save while the table loads.
         try:
             index = task.result()
-            error = None
+            error = None if index is not None else '存档预读失败，请重新准备描述。'
         except Exception as exc:
             error = '存档属性读取失败：' + str(exc)[:240]
         with self.store.lock:
@@ -385,4 +427,6 @@ class CareerRuntime:
         return result
 
     def close(self):
+        self._clear_attributes()
+        self.reader.shutdown(wait=False, cancel_futures=True)
         self.executor.shutdown(wait=False, cancel_futures=True)

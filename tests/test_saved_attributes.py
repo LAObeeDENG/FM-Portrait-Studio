@@ -40,12 +40,17 @@ class SavedAttributeTests(unittest.TestCase):
         source = {'career_id': 'career', 'snapshot_id': 'A', 'save_path': str(self.path), 'player_id': '10'}
         first = lookup_attributes((index, self.metadata), source, '2001-01-02')
         self.assertEqual(first['attributes'], {'pace': 1, 'passing': 20})
+        self.assertEqual(first['profile']['date_of_birth'], '2001-01-02')
         self.assertEqual(first['source'], {**source, **self.metadata, 'kind': 'save_file'})
         for uid, dob in [('10', '2002-01-02'), ('11', None), ('12', None), ('1000', None)]:
             fallback = lookup_attributes((index, self.metadata), {**source, 'player_id': uid}, dob)
             self.assertIsNone(fallback['attributes'])
             self.assertEqual(fallback['source']['kind'], 'visible_fallback')
             self.assertTrue(fallback['source']['reason'])
+            if uid == '12':
+                self.assertEqual(fallback['profile']['date_of_birth'], '2001-01-02')
+            else:
+                self.assertNotIn('profile', fallback)
 
     def test_two_players_share_index_and_save_changes_snapshot(self):
         first = self.index({'10': {'passing': 15}, '11': {'passing': 17}})

@@ -16,7 +16,7 @@ namespace Mymod.FM27;
 internal static class ProfileReader
 {
     private static readonly Regex Tags = new("<[^>]*>|\u200b");
-    private static readonly Regex Age = new(@"^([1-9]\d?)\s*(?:岁|歲|years? old|y/o)(?!以下)", RegexOptions.IgnoreCase);
+    private static readonly Regex Age = new(@"^(?:(?:年龄|年齡|Age)\s*[:：]?\s*)?([1-9]\d?)\s*(?:岁|歲|years? old|y/o)(?!\s*以下)", RegexOptions.IgnoreCase);
     private static readonly Regex Calendar = new(@"(?<!\d)(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})(?:日)?(?!\d)");
     private static readonly Regex MetricHeight = new(@"^(\d{2,3})\s*(?:厘米|公分|cm)$", RegexOptions.IgnoreCase);
     private static readonly Regex MetricWeight = new(@"^(\d{2,3})\s*(?:公斤|千克|kg)$", RegexOptions.IgnoreCase);
@@ -38,7 +38,11 @@ internal static class ProfileReader
         }
 
         var banner = Named(header, "MovedMaximumBanner") ?? Named(header, "report-player-banner-max") ?? header;
-        foreach (var text in Texts(banner))
+        // Some layouts move the age out of the banner, or leave it on the matching menu header.
+        var labels = Texts(banner);
+        if (banner.Pointer != header.Pointer) labels = labels.Concat(Texts(header));
+        if (page.MenuHeader.Pointer != header.Pointer) labels = labels.Concat(Texts(page.MenuHeader));
+        foreach (var text in labels)
         {
             var match = Age.Match(text);
             if (!match.Success) continue;
@@ -57,10 +61,6 @@ internal static class ProfileReader
             break;
         }
 
-        var club = Texts(Named(header, "PlayingTeam")).FirstOrDefault();
-        var loanTeam = Texts(Named(header, "TeamAwayFromOrTo")).FirstOrDefault();
-        if (loanTeam != null) Add(facts, "club", loanTeam, "ReportHeader.TeamAwayFromOrTo: " + loanTeam);
-        else if (club != null) Add(facts, "club", club, "ReportHeader.PlayingTeam: " + club);
         var nation = Plugin.Elements(header).Where(e => e.name == "NationLink" && Visible(e))
             .SelectMany(Texts).OrderByDescending(s => s.Length).FirstOrDefault();
         if (nation != null) Add(facts, "nationality", nation, "ReportHeader.NationLink: " + nation);
@@ -68,7 +68,8 @@ internal static class ProfileReader
         var attributes = Named(root, "PlayerAttributesBlock");
         foreach (string path in new[] { "person.PositionCombinedStringLong", "person.PositionCombinedString" })
         {
-            var position = Bound(header, path) ?? Bound(attributes, path);
+            var position = Bound(header, path) ?? Bound(attributes, path)
+                ?? (page.MenuHeader.Pointer != header.Pointer ? Bound(page.MenuHeader, path) : null);
             if (position == null) continue;
             Add(football, "position", position, path + ": " + position, "football_profile.");
             break;
@@ -145,7 +146,15 @@ internal static class ProfileReader
         return value.Length > 0 ? value : null;
     }
     private static IEnumerable<string> Texts(VisualElement? root) => root == null
-        ? Enumerable.Empty<string>() : Plugin.Elements(root).Where(Visible).Select(Label).OfType<string>();
+        ? Enumerable.Empty<string>() : Plugin.Elements(root).Where(e => e.visible && Visible(e)).Select(Label).OfType<string>();
+
+    internal static TeamContext Teams(PlayerPage page)
+    {
+        IEnumerable<string> Row(string name) =>
+            Texts(Named(page.Header, name)).Concat(page.Header.Pointer == page.MenuHeader.Pointer
+                ? Enumerable.Empty<string>() : Texts(Named(page.MenuHeader, name)));
+        return TeamContext.Read(Row("PlayingTeam"), Row("TeamAwayFromOrTo"));
+    }
 
     private static string? Bound(VisualElement? root, string path)
     {

@@ -919,10 +919,10 @@ internal sealed class PortraitSettingsPanel
         UpdateGenerateButton();
     }
 
-    public void SetKit(string summary, Texture2D? image, bool canEdit, bool hasOverride)
+    public void SetKit(string summary, Texture2D? image, bool canEdit, bool hasOverride, bool preservePrepared = false)
     {
         if (_kitLabel is null) return;
-        if (KitPending || _savedKitLabel != summary || _kitOverride != hasOverride) ClearPrepared();
+        if (!preservePrepared && (KitPending || _savedKitLabel != summary || _kitOverride != hasOverride)) ClearPrepared();
         _savedKitLabel = summary;
         _savedKitImage = image;
         _kitOverride = hasOverride;

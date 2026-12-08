@@ -190,6 +190,7 @@ namespace Mymod.Installer
             // Only the original be.760 distribution is eligible. A matching proxy
             // alone is also common in shared installations and proves no ownership.
             const string proxyHash="8c6cdbc38836dee87e3368f5de1994d7c0ccebf29e4ce7aba3c0981f9375412c";
+            const string doorstop46="0f39399eba05dea9419781187ae2a6b0555afcdf1859f1319b6213be7729013b";
             string owner=Child(game,@"BepInEx\config\local.mymod.fm27.host-owner");
             string proxy=Child(game,"winhttp.dll");
             if (!Regular(owner,false) || new FileInfo(owner).Length>4096) return false;
@@ -201,6 +202,15 @@ namespace Mymod.Installer
                 !Original(Child(game,@"BepInEx\core\BepInEx.Unity.IL2CPP.dll"),"7c559639cc21d67a0ee1142b19b3465eb9597fc4991284893920ee5ec9fefebd") ||
                 !EmptyPluginTree(Child(game,@"BepInEx\plugins")) || !EmptyPluginTree(Child(game,@"BepInEx\patchers")) ||
                 !Original(proxy,proxyHash) || Regular(backup,false)) return false;
+
+            // Match Find-Doorstop in the installer. An unrelated DXGI overlay is not a second loader.
+            string version=Child(game,"version.dll");
+            if (Regular(version,false))
+            {
+                string hash=Digest(version);
+                if (hash==proxyHash || hash==doorstop46) return false;
+            }
+            if (Original(Child(game,"dxgi.dll"),doorstop46)) return false;
 
             string directory=Path.GetDirectoryName(backup);
             Directory.CreateDirectory(directory);

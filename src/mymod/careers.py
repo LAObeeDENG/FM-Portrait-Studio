@@ -1,6 +1,9 @@
 """Identify saved FM careers from a loaded file and independently confirmed newgen witnesses."""
+from contextlib import contextmanager
+import gc
 from hashlib import sha256
 from pathlib import Path
+from threading import Lock
 from uuid import uuid4
 import os
 import struct
@@ -12,6 +15,18 @@ from .profile_data import matches_newgen_resource
 
 
 _SECTIONS = ('game_info', 'save_game_summary', 'weather_manager', 'regeneration_manager')
+# Full FM player tables are large. Loads, rotation scans and background reads share this slot.
+_roster_lock = Lock()
+
+
+@contextmanager
+def roster_read():
+    with _roster_lock:
+        try:
+            yield
+        finally:
+            # Release parser cycles and Python's free lists before another full scan.
+            gc.collect()
 
 
 def confirmed_witness(player):
@@ -48,7 +63,7 @@ def matches_loaded_world(path):
     return True
 
 
-def probe_career(path, witness_ids=(), *, known_snapshot_ids=()):
+def probe_career(path, witness_ids=(), *, known_snapshot_ids=(), on_players=None):
     """Read a snapshot; only request the expensive player table when witnesses are needed."""
     _load_reader()
     import fmsave
@@ -74,13 +89,17 @@ def probe_career(path, witness_ids=(), *, known_snapshot_ids=()):
     witnesses = {}
     snapshot = digest.hexdigest()
     if wanted and snapshot not in known_snapshot_ids:
-        with fmsave.Save(index, info, strict=True) as save:
-            for player in save.players():
+        with roster_read(), fmsave.Save(index, info, strict=True) as save:
+            players = save.players()
+            for player in players:
                 uid = str(player.unique_id)
                 if uid in wanted:
                     # Duplicate IDs cannot distinguish the requested player.
                     witnesses[uid] = player.birth_date.isoformat() if uid not in witnesses and player.birth_date else None
-    return {'save_path': str(source), 'game_version': info.game, 'build': info.build,
+            if on_players is not None:
+                on_players(players)
+            del players
+    return {'save_path': str(source), 'game_version': info.game, 'build': info.build, 'parser_version': fmsave.__version__,
             'known_build': info.known_build, 'save_date': info.game_date.isoformat() if info.game_date else None,
             'snapshot_id': snapshot, 'witnesses': {k:v for k,v in witnesses.items() if v},
             'identity_evidence': {'scheme': 'fm27-snapshot-members-v1', 'members': list(_SECTIONS),

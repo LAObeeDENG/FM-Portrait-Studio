@@ -12,6 +12,27 @@ void Equal<T>(string check, T actual, T expected)
 }
 
 const string id = "5101", address = "newgen_5101", description = "fixture";
+var ordinary = TeamContext.Read(new[] { "甲" }, Array.Empty<string>());
+Equal("unqualified name", ordinary.Club, "甲");
+Equal("unqualified is not confirmed", ordinary.Direction, null);
+Equal("live current team", ordinary.Resolve(false, false, "甲", null).Direction, "current");
+Equal("different person team is inconclusive", ordinary.Resolve(false, false, "乙", null).Direction, null);
+var away = TeamContext.Read(new[] { "甲" }, new[] { "租借至", "乙" });
+Equal("outgoing loan", away.Club, "乙");
+Equal("ambiguous second team", TeamContext.Read(new[] { "甲" }, new[] { "乙" }).Club, null);
+Equal("missing destination", TeamContext.Read(new[] { "甲" }, new[] { "租借至" }).Club, null);
+Equal("incoming loan", TeamContext.Read(new[] { "甲" }, new[] { "On Loan From", "乙" }).Club, "甲");
+Equal("unpaired parent label", TeamContext.Read(new[] { "甲" }, new[] { "母队" }).Club, null);
+Equal("parent repeated in both rows", TeamContext.Read(new[] { "甲" }, new[] { "母队", "甲" }).Club, null);
+Equal("unknown direction resolved via loan club", TeamContext.Read(new[] { "甲" }, new[] { "母队" }).Resolve(true, true, null, "乙").Club, "乙");
+Equal("trial alone cannot imply a loan", ordinary.Resolve(false, true, "甲", "乙").Direction, null);
+Equal("loan already displayed", ordinary.Resolve(true, true, null, "甲").Direction, "current");
+Equal("parent label in playing row", TeamContext.Read(new[] { "母队", "甲" }, Array.Empty<string>()).Club, null);
+Equal("active loan beats parent", ordinary.Resolve(true, true, "甲", "乙").Club, "乙");
+Equal("missing active destination", ordinary.Resolve(true, true, "甲", null).Club, null);
+Equal("conflicting loan destination", away.Resolve(true, true, "甲", "丙").Club, null);
+Equal("conflict cannot use old parent as evidence", away.Resolve(true, true, "甲", "丙").Playing, null);
+Equal("inactive loan cannot override", ordinary.Resolve(false, false, "甲", "乙").Club, "甲");
 Equal("bound database ID", PlayerId.Parse("28127875"), "28127875");
 Equal("numeric ID normalization", PlayerId.Parse("005101"), "5101");
 Equal("prefixed player ID", PlayerId.Parse("r-28127875"), "28127875");

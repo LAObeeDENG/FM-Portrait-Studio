@@ -3,7 +3,7 @@
 from copy import deepcopy
 from itertools import chain
 from .store import Store
-from .kits import preview_kit, kit_role
+from .kits import preview_kit, kit_role, team_profile
 from pathlib import Path
 import base64
 import hashlib
@@ -11,6 +11,13 @@ import json
 
 
 _IDENTITY = ("game_version", "save_context", "name", "player_id")
+
+
+def _panel_role(player, saved):
+    raw = player['provenance']['runtime_observation']['fields'].get('profile', {})
+    if saved and saved.get('position') and not raw.get('football_profile', {}).get('position'):
+        return kit_role({'football_profile': saved})
+    return kit_role(player)
 
 
 def _identifier(value, label):
@@ -66,15 +73,20 @@ class NativeBridge:
             observed['profile'] = body['profile']
         catalog = self.jobs.catalog() if self.jobs else self.store.providers.catalog()
         with self.store.lock:
+            saved = None
             if self.careers:
                 self.careers.require_ready(session_id, body.get('load_id'), identity['save_context'])
                 observed['career_id'] = self.careers.current['career_id']
-            player = self.store.bind_game_player(observed)
+                profile = observed.get('profile')
+                if isinstance(profile, dict):
+                    saved = self.careers.cached_profile(identity['player_id'], profile.get('date_of_birth'))
+            player = self.store.bind_game_player(observed, saved=saved)
             if self.careers:
                 self.careers.observe_player(player)
             self.views[view_id] = {**identity, 'session_id': session_id, 'load_id': body.get('load_id'), 'player_key': player['key'], 'portrait_target_id': player.get('portrait_target_id'),
-                                   'club': (observed.get('profile') or {}).get('club', player.get('club')),
-                                   'kit_role': kit_role(player)}
+                                   'date_of_birth': player.get('date_of_birth'),
+                                   'club': player.get('club'),
+                                   'kit_role': _panel_role(player, saved)}
             while len(self.views) > 256:
                 self.views.pop(next(iter(self.views)))
         # Preserve the identifiers the panel actually observed, even when the
@@ -131,7 +143,7 @@ class NativeBridge:
         reading = None
         if self.careers and observed is not None:
             reading = self.careers.player_attributes(view['session_id'], view['load_id'], view['player_id'],
-                                                     observed['profile'].get('date_of_birth'))
+                                                     observed['profile'].get('date_of_birth') or view.get('date_of_birth'))
         with self.store.lock:
             self._view(body)
             if reading and (reading['source']['read_revision'] != self.careers.read_revision or
@@ -144,7 +156,7 @@ class NativeBridge:
                                       identity_mode=body.get('identity_mode'), provider_id=body.get('provider_id'), model_id=body.get('model_id'))
             if observed is not None:
                 player = brief['player_snapshot']
-                self.views[view_id].update(club=observed['profile'].get('club', player.get('club')),
+                self.views[view_id].update(club=player.get('club'),
                                            kit_role=kit_role(player), portrait_target_id=player.get('portrait_target_id'))
         return {**brief, "view_id": view_id, "api_configured": brief['api_available']}
 
@@ -197,8 +209,12 @@ class NativeBridge:
             return view_id, view.copy()
 
     def assets(self, player_key, view_id):
-        self._view({'player_key': player_key, 'view_id': view_id})
-        return {'view_id': view_id, 'player_key': player_key, **self.store.assets(player_key)}
+        with self.store.lock:
+            _, view = self._view({'player_key': player_key, 'view_id': view_id})
+            assets = self.store.assets(player_key, role=view['kit_role'])
+            if assets['club'] != view['club']:
+                assets.update(club=None, kit_selection=None, kit_source_mode=None)
+            return {'view_id': view_id, 'player_key': player_key, **assets}
 
     def original_portrait(self, body):
         with self.store.lock:
@@ -217,16 +233,29 @@ class NativeBridge:
             view_id, view = self._view(body)
             key = view['player_key']
             player = self.store._player(key)
-            if view['club'] != player.get('club') or view['kit_role'] != kit_role(player):
-                raise ValueError('当前球员的球队或球衣角色已变化，请重新打开面板。')
+            observed = player['provenance']['runtime_observation']['fields']
+            raw = observed.get('profile', {})
+            task = self.careers.attribute_future if self.careers else None
+            if 'expected_club' in body and not raw.get('team_context') and task and not task.done():
+                raise ValueError('正在核对球队，请稍后重试。')
+            saved = self.careers.cached_profile(view['player_id'], view['date_of_birth']) if self.careers else None
+            if ('expected_club' in body and not (saved or {}).get('position')
+                    and not raw.get('football_profile', {}).get('position')):
+                raise ValueError('请先准备描述，核对球队和位置。')
+            profile = team_profile(raw, saved, observed.get('save_date'))
+            role = view['kit_role']
+            if (body.get('expected_club', view['club']) != view['club']
+                    or view['club'] != player.get('club') or view['club'] != profile.get('club')
+                    or role != _panel_role(player, saved)):
+                raise ValueError('球队或位置已变化，请重新准备描述。')
             action = body.get('action')
             if action == 'upload':
-                self.store.set_team_kit(key, label='玩家上传球衣', source='玩家上传图片', content=_single_kit_image(body))
+                self.store.set_team_kit(key, role=role, label='玩家上传球衣', source='玩家上传图片', content=_single_kit_image(body))
             elif action == 'remove':
-                self.store.set_team_kit(key, source_mode='game')
+                self.store.set_team_kit(key, role=role, source_mode='game')
             else:
                 raise ValueError('请选择上传或移除球衣。')
-            return {'view_id': view_id, 'player_key': key, **self.store.assets(key)}
+            return {'view_id': view_id, 'player_key': key, **self.store.assets(key, role=role)}
 
     def import_file(self, body):
         with self.store.lock:

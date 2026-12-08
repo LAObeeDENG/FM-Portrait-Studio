@@ -12,7 +12,7 @@ from . import EXAMPLES, PROJECT_ROOT
 from .models import normalize_player
 from .generation import build_prompt, import_image, resolve_identity_mode
 from .providers import ProviderConfig, select_model
-from .kits import TEAM_FIELDS, kit_identity, kit_role, selected_kit, team_identity, write_reference_png
+from .kits import TEAM_FIELDS, kit_identity, kit_role, selected_kit, team_identity, team_profile, write_reference_png
 from .profile_data import (current_prompt_player, merge_observed, mark_derived_age, profile_values,
                            leaves, get_path, set_path, existing_field_path, silhouette_evidence)
 
@@ -123,14 +123,17 @@ class Store:
             self._commit(new)
             return self.state()
 
-    def bind_game_player(self, observed):
+    def bind_game_player(self, observed, *, saved=None):
         """Bind only explicit runtime observations, without changing the web selection."""
         with self.lock:
-            new, incoming, _ = self._stage_game_player(observed)
+            new, incoming, _, profile = self._stage_game_player(observed, saved)
             self._commit(new)
-            return deepcopy(incoming)
+            bound = deepcopy(incoming)
+            if 'club' in profile:
+                bound['club'] = profile['club']
+            return bound
 
-    def _stage_game_player(self, observed):
+    def _stage_game_player(self, observed, saved):
         """Stage one commit and keep this reading's scores for the prompt."""
         from .fm import game_major
         allowed = {'name', 'game_version', 'save_context', 'player_id', 'save_date', 'profile', 'career_id'}
@@ -166,7 +169,7 @@ class Store:
         profile = observed.get('profile', {})
         if not isinstance(profile, dict):
             raise ValueError('人物资料快照必须为对象。')
-        runtime_profile = profile.copy()
+        runtime_profile = team_profile(profile, saved, observed.get('save_date'))
         has_game_kit = 'game_kit' in runtime_profile
         game_kit = runtime_profile.pop('game_kit', None)
         if observed.get('save_date'):
@@ -178,6 +181,10 @@ class Store:
             incoming['portrait_evidence'] = '此前实机核对并成功应用的映射记录'
             incoming['is_newgen'] = incoming['portrait_target_id'].startswith('r-')
         incoming, scores = merge_observed(incoming, runtime_profile, timestamp(), include_scores=True)
+        if runtime_profile.get('age') and not runtime_profile.get('save_date'):
+            # A previous visit's date must not override the age on the current page.
+            incoming['save_date'] = None
+            incoming['provenance']['fields'].pop('save_date', None)
         # A default silhouette is only evidence for the page that showed it.
         if (not prior_application and not runtime_profile.get('portrait_target_id')
                 and incoming.get('is_newgen') is False
@@ -226,15 +233,15 @@ class Store:
             if game_kit is not None:
                 kits.append(kit)
             new['game_kits'] = kits
-        return new, incoming, scores
+        return new, incoming, scores, runtime_profile
 
     def set_team_kit(self, key, *, label='', description='', source='', content=None, remove_image=False,
-                     source_mode='reference'):
+                     source_mode='reference', role=None):
         with self.lock:
             player = self._player(key)
             if not all(team_identity(player)):
                 raise ValueError('请先补齐该球员的游戏版本、存档和球队。')
-            role = kit_role(player)
+            role = role or kit_role(player)
             identity = (*team_identity(player), role)
             if source_mode not in ('reference', 'game'):
                 raise ValueError('球衣来源请选择上传参考或游戏内样式。')
@@ -248,7 +255,7 @@ class Store:
             if any(not isinstance(value, str) or len(value) > 2000 for value in values.values()):
                 raise ValueError('球衣名称、说明和来源应为简短文字。')
             values = {field: value.strip() for field, value in values.items()}
-            previous = selected_kit(self.data.get('team_kits', []), player) or {}
+            previous = selected_kit(self.data.get('team_kits', []), player, role) or {}
             image_path = None if remove_image else previous.get('image_path')
             identifier = uuid.uuid4().hex
             new_image = self.root / 'team_kits' / (identifier + '.png') if content is not None else None
@@ -274,11 +281,11 @@ class Store:
                 raise
             return self.state()
 
-    def assets(self, key):
+    def assets(self, key, *, role=None):
         with self.lock:
             player = self._player(key)
-            manual = selected_kit(self.data.get('team_kits', []), player)
-            kit = manual or selected_kit(self.data.get('game_kits', []), player)
+            manual = selected_kit(self.data.get('team_kits', []), player, role)
+            kit = manual or selected_kit(self.data.get('game_kits', []), player, role)
             original = self.data.get('original_portraits', {}).get(key)
             return {'club': player.get('club'), 'kit_selection': deepcopy(kit),
                     'kit_source_mode': 'reference' if manual else 'game' if kit else None,
@@ -314,10 +321,11 @@ class Store:
             if observed is None:
                 data, player = self.data, self._player(key)
             else:
-                data, player, scores = self._stage_game_player(observed)
+                saved = (attribute_reading or {}).get('profile')
+                data, player, scores, profile = self._stage_game_player(observed, saved)
                 if player['key'] != key:
                     raise ValueError('更新的游戏资料与当前面板人物不符，请重新打开面板。')
-                player = current_prompt_player(player, observed['profile'], scores)
+                player = current_prompt_player(player, profile, scores, saved, observed.get('save_date'))
             if attribute_reading and attribute_reading['attributes'] is not None:
                 attributes = attribute_reading['attributes'].copy()
                 provenance = player['provenance']

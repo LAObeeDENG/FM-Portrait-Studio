@@ -12,6 +12,7 @@ from typing import Protocol
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from .models import age_on
 from .portrayal import derive_portrayal, kit_role
 from .profile_data import APPEARANCE_DETAILS, ATTRIBUTE_LABELS, appearance_text, attribute_key, get_path
 
@@ -83,7 +84,7 @@ def _save_age(player: dict) -> int | None:
         return None
     if current < birth:
         return None
-    return current.year - birth.year - ((current.month, current.day) < (birth.month, birth.day))
+    return age_on(birth, current)
 
 
 def profile_fields(player: dict) -> list[dict]:

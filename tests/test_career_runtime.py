@@ -6,6 +6,7 @@ from pathlib import Path
 from shutil import copy2
 from tempfile import TemporaryDirectory
 from threading import Event
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -13,6 +14,7 @@ from PIL import Image
 
 from mymod.career_runtime import CareerRuntime
 from mymod.native_bridge import NativeBridge
+from mymod.saved_attributes import index_players
 from mymod.store import Store
 
 
@@ -32,6 +34,8 @@ class CareerRuntimeTests(unittest.TestCase):
         self.switch = self.enterContext(patch('mymod.career_runtime.switch_career_portraits',
                                               return_value={'changed': False, 'activated': [], 'deactivated': []}))
         self.probe = self.enterContext(patch('mymod.careers.probe_career'))
+        self.read = self.enterContext(patch('mymod.career_runtime.read_attribute_index', return_value=(index_players([]), {})))
+        self.enterContext(patch('mymod.career_runtime.can_preload', return_value=True))
 
     def career(self, action, load, **body):
         return self.bridge.career(action, {'session_id': 'session', 'load_id': load, **body})
@@ -51,6 +55,65 @@ class CareerRuntimeTests(unittest.TestCase):
     def open_player(self, load, uid='101'):
         return self.bridge.context({'view_id': 'view-' + load, 'session_id': 'session', 'load_id': load,
                                     'game_version': 'FM27', 'name': '球员' + uid, 'player_id': uid})
+
+    def test_ready_preloads_once_and_old_read_does_not_block_next_load(self):
+        started, release = Event(), Event()
+        def read(path, snapshot):
+            if snapshot == 'first':
+                started.set()
+                release.wait(5)
+            return index_players([]), {}
+        self.read.side_effect = read
+        try:
+            self.assertEqual(self.recognize('first')['status'], 'ready')
+            self.assertTrue(started.wait(1))
+            self.probe.return_value = dict(snapshot_id='next', game_version='FM27', witnesses={})
+            self.start_probe('next').result(timeout=1)
+        finally:
+            release.set()
+        self.career('status', 'next')
+        self.runtime.player_attributes('session', 'next', '101')
+        self.assertEqual(self.read.call_count, 2)
+
+    def test_failed_preload_retries_on_first_request(self):
+        self.read.side_effect = [OSError('busy'), (index_players([]), {})]
+        self.assertEqual(self.recognize('first')['status'], 'ready')
+        self.runtime.attribute_future.result(timeout=2)
+        result = self.runtime.player_attributes('session', 'first', '101')
+        self.assertEqual(self.read.call_count, 2)
+        self.assertIn('未找到当前球员', result['source']['reason'])
+
+    def test_changed_file_during_probe_cannot_seed_index(self):
+        def replace(path, ids, **kwargs):
+            path.write_bytes(b'new content')
+            return dict(snapshot_id='same', game_version='FM27', witnesses={})
+        self.probe.side_effect = replace
+        with self.assertRaisesRegex(ValueError, '存档已变化'):
+            self.start_probe('first').result(timeout=2)
+        self.assertIsNone(self.runtime.attribute_future)
+
+    def test_reuses_witness_table_without_persisting_index(self):
+        def probe(path, ids, *, known_snapshot_ids, on_players):
+            on_players([SimpleNamespace(unique_id=101, birth_date=None, attributes=SimpleNamespace(pace=15))])
+            return dict(snapshot_id='new', game_version='FM27', witnesses={}, save_date='2031-05-25',
+                        known_build=False, build='test', parser_version='test')
+        self.probe.side_effect = probe
+        loaded = self.recognize('new')
+        self.assertEqual(loaded['status'], 'ready')
+        result = self.runtime.player_attributes('session', 'new', '101')
+        self.assertEqual(result['attributes'], {'pace': 15})
+        self.read.assert_not_called()
+        self.assertNotIn('pace', self.runtime.path.read_text('utf8'))
+
+    def test_low_memory_and_save_defer_read_until_needed(self):
+        with patch('mymod.career_runtime.can_preload', return_value=False):
+            loaded = self.recognize('first')
+        self.assertIsNone(self.runtime.attribute_future)
+        self.runtime.player_attributes('session', 'first', '101')
+        self.probe.return_value = dict(snapshot_id='new', game_version='FM27', witnesses={})
+        self.career('saved', 'first', **self.save_event(loaded, 'new', 'event'))
+        self.assertIsNone(self.runtime.attribute_future)
+        self.assertEqual(self.read.call_count, 1)
 
     def test_reload_checks_current_files_without_activating_previous_career(self):
         self.recognize('first')

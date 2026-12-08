@@ -202,9 +202,8 @@ function Find-Doorstop {
             $other += "$name ($($hash.Substring(0,12)))"
         }
     }
-    if ($known.Count -gt 1) { throw "发现多个 Doorstop 启动文件：$($known -join '、')。请保留文件并反馈这段记录。" }
     # Unrelated overlays can ship their own dxgi.dll. Never modify them.
-    return @{ Name=$known[0]; Other=($other -join '、') }
+    return @{ Name=($known -join '、'); Multiple=($known.Count -gt 1); Other=($other -join '、') }
 }
 
 function Assert-FriendHost([string]$ProxyPath) {
@@ -252,7 +251,11 @@ function Assert-FriendHost([string]$ProxyPath) {
             throw '现有插件加载器的运行组件不完整，已保留，请联系测试包提供者核对。'
         }
     }
-    Write-Host "复用已有 BepInEx $($build.Split('+')[0])（$entry），保留公共组件和配置。"
+    if ($doorstopEntry.Multiple) {
+        Write-Host "检测到共享加载器（$entry），仅更新头像工具。"
+    } else {
+        Write-Host "复用已有 BepInEx $($build.Split('+')[0])（$entry），保留公共组件和配置。"
+    }
 }
 
 function Install-Package {
@@ -293,6 +296,9 @@ if (!$retry -and ((Test-Path -LiteralPath $updateMarker) -or (Test-Path -Literal
     (Test-Path -LiteralPath $dllPath) -or (Test-Path -LiteralPath $cfgPath))) {
     Update-FriendInstall
     return
+}
+if ($doorstopEntry.Multiple) {
+    throw "发现多个 Doorstop 启动文件：$($doorstopEntry.Name)。首次安装已暂停。请保留文件，反馈安装记录和已有补丁名称。"
 }
 $proxy = Join-Path $gameRoot 'winhttp.dll'
 $doorstop = Join-Path $gameRoot 'doorstop_config.ini'

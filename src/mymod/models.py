@@ -8,6 +8,10 @@ import re
 SOURCES = {'synthetic', 'user_provided', 'game_read'}
 
 
+def age_on(born, current):
+    return current.year - born.year - ((current.month, current.day) < (born.month, born.day))
+
+
 def _text(value, label, limit=200):
     if value is None or value == '':
         return None
@@ -59,7 +63,7 @@ def normalize_player(raw, *, allow_game_read=False):
         supplied_age = None
     if len(parsed) == 2:
         born, now = parsed['date_of_birth'], parsed['save_date']
-        age = now.year - born.year - ((now.month, now.day) < (born.month, born.day))
+        age = age_on(born, now)
         if not 0 <= age <= 100:
             raise ValueError('出生日期与存档日期不匹配。')
         player['age'] = age

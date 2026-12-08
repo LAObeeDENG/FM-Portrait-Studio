@@ -21,7 +21,7 @@ using UnityEngine.UIElements;
 
 namespace Mymod.FM27;
 
-[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.4")]
+[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.5")]
 public sealed partial class Plugin : BasePlugin
 {
     internal static Plugin? Instance;
@@ -30,7 +30,7 @@ public sealed partial class Plugin : BasePlugin
     private NativeHelper _helper = null!;
     private string? _viewId;
     private NativeClient.Context? _context;
-    private (GameKitReader? Kit, PersonFlagReader? Flag, Action Send)? _pendingProfile;
+    private (PlayerTeamReader? Kit, PersonFlagReader? Flag, Action Send)? _pendingProfile;
     private Task<NativeClient.Context>? _connectTask;
     private Task<NativeClient.Brief>? _prepareTask;
     private NativeClient.Brief? _brief;
@@ -274,7 +274,7 @@ public sealed partial class Plugin : BasePlugin
 
     private void WithProfile(PlayerPage page, string id, bool conflict, Dictionary<string, object?> profile, Action send)
     {
-        var kit = GameKitReader.Begin(page.Header, profile);
+        var kit = PlayerTeamReader.Begin(page, id, profile);
         var flag = conflict || profile.ContainsKey("portrait_target_id") ? null : PersonFlagReader.Begin(page, id);
         if (kit == null && flag == null) send();
         else _pendingProfile = (kit, flag, () => { flag?.Apply(id, profile); send(); });
@@ -357,7 +357,7 @@ public sealed partial class Plugin : BasePlugin
             ReadOriginal(portrait.Image, id);
             WithProfile(page, id, portrait.Conflict, profile, () => _connectTask = _client.Connect(viewId, name, id, loadId, save, profile));
         }
-        if (_pendingProfile is { } pending && pending.Flag?.Ready != false && pending.Kit?.Ready() != false)
+        if (_pendingProfile is { } pending && pending.Kit?.Ready() != false && pending.Flag?.Ready != false)
         {
             _pendingProfile = null;
             pending.Kit?.Dispose();
@@ -397,6 +397,7 @@ public sealed partial class Plugin : BasePlugin
                 _panel.SetPortraitTarget(brief.PortraitTarget);
                 _panel.SetPrompt(brief.Text, brief.KitSummary, brief.PortrayalSummary);
                 _brief = brief;
+                _kitTask = _client.Assets(_context);
                 _panel.SetStatus("");
                 Evidence("prompt_prepared", name, id, _preparingStyle);
             }

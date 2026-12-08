@@ -21,6 +21,7 @@ internal sealed class GameKitReader : IDisposable
     private readonly string?[] _types = new string?[4];
     private readonly string _club;
     private readonly string _role;
+    private string _source = "ReportHeader/PlayingTeam binding view team=teamtodisplay";
     private readonly Dictionary<string, object?> _profile;
     private readonly float _deadline = Time.unscaledTime + 1.5f;
 
@@ -42,7 +43,7 @@ internal sealed class GameKitReader : IDisposable
         }
     }
 
-    private static string? VisibleName(string? value)
+    internal static string? VisibleName(string? value)
     {
         // FM links encode SOH + interaction payload + STX + displayed name + SOH.
         if (value != null && value.StartsWith('\u0001') && value.EndsWith('\u0001'))
@@ -51,10 +52,11 @@ internal sealed class GameKitReader : IDisposable
             if (start >= 0) value = value[(start + 1)..^1];
         }
         // The visible profile label strips the same zero-width word separators.
-        return value?.Replace("\u200b", "").Trim();
+        value = value?.Replace("\u200b", "").Trim();
+        return value is null or "" or "-" or "–" or "—" ? null : value;
     }
 
-    internal static GameKitReader? Begin(VisualElement header, Dictionary<string, object?> profile)
+    internal static GameKitReader? Begin(PlayerPage page, Dictionary<string, object?> profile, string? teamPath)
     {
         if (profile.GetValueOrDefault("football_profile") is not Dictionary<string, object?> football ||
             football.GetValueOrDefault("position") is not string position) return null;
@@ -62,13 +64,22 @@ internal sealed class GameKitReader : IDisposable
         bool outfield = OutfieldPosition.IsMatch(position);
         if (keeper == outfield) return null;
         string role = keeper ? "keeper" : "outfield";
-        profile["game_kit"] = null;
         if (profile.GetValueOrDefault("club") is not string club || string.IsNullOrWhiteSpace(club)) return null;
         GameKitReader? reader = null;
         try
         {
-            var team = ProfileReader.Named(header, "PlayingTeam");
-            if (team == null || !GameSubsystems.TryGet<Bindings>(out var bindings) || bindings == null) return null;
+            if (!GameSubsystems.TryGet<Bindings>(out var bindings) || bindings == null) return null;
+            if (teamPath != null)
+            {
+                if (page.Identity.Id is not string id || page.BoundPerson(id) is not {} person) return null;
+                reader = new GameKitReader(club, role, profile) { _source = "Person." + teamPath };
+                for (int i = 0; i < reader._paths.Length; i++)
+                    reader._keys[i] = BindingUtils.Request(bindings, person, teamPath + "." + reader._paths[i],
+                        page.IdControl!, reader._callbacks[i]);
+                return reader;
+            }
+            var team = ProfileReader.Named(page.Header, "PlayingTeam");
+            if (team == null) return null;
             // As with the current person ID, use the link remapper's live view key.
             // Element-level BindWithinScopeIfValid has no view on this FM27 layout.
             // The adjacent TeamIcon48px branch and PlayingTeam share this row.
@@ -142,7 +153,7 @@ internal sealed class GameKitReader : IDisposable
             if (_profile.GetValueOrDefault("provenance") is Dictionary<string, object?> provenance &&
                 provenance.GetValueOrDefault("fields") is Dictionary<string, object?> fields)
                 fields["game_kit.description"] = new { source = "game_read",
-                    evidence = $"ReportHeader/PlayingTeam binding view team=teamtodisplay; team.Name={_club}; {_paths[1]}={background}, {_paths[2]}={foreground}, {_paths[3]}={outline}" };
+                    evidence = $"{_source}; team.Name={_club}; {_paths[1]}={background}, {_paths[2]}={foreground}, {_paths[3]}={outline}" };
             return true;
         }
         catch (Exception error)
