@@ -153,13 +153,38 @@ namespace Mymod.Installer
                 }
         }
 
-        static void CheckNoNewMappings(string si)
+        static IEnumerable<string> MappingDirectories(string si,string runtime)
         {
-            foreach (string rel in new[]{@"Football Manager 27\graphics\MymodPortraits",@"Football Manager 27\MymodPortraits-Inactive"})
+            var roots=new HashSet<string>(Equal) { Child(si,@"Football Manager 27\graphics") };
+            string record=Child(runtime,@"local\portrait-roots.txt");
+            if (Regular(record,false))
+                foreach (string root in File.ReadAllLines(record,new UTF8Encoding(false,true)))
+                {
+                    if (!Regex.IsMatch(root,@"^[A-Za-z]:\\.+\\graphics\z",RegexOptions.IgnoreCase) ||
+                        !Equal.Equals(root,Path.GetFullPath(root)))
+                        throw new IOException("头像路径记录无效，请保留资料并核对。");
+                    roots.Add(root);
+                }
+            foreach (string root in roots)
             {
-                string path=Child(si,rel);
-                if (Regular(path,true) && Directory.EnumerateFileSystemEntries(path).Any())
+                yield return Child(root,"MymodPortraits");
+                yield return Child(Path.GetDirectoryName(root),"MymodPortraits-Inactive");
+            }
+        }
+
+        static void CheckNoNewMappings(string si,string runtime)
+        {
+            foreach (string path in MappingDirectories(si,runtime))
+            {
+                if (!Regular(path,true)) continue;
+                foreach (string entry in Directory.EnumerateFileSystemEntries(path))
+                {
+                    // A never-used folder may contain just the backend's empty lock.
+                    if (Equal.Equals(Path.GetFileName(path),"MymodPortraits") &&
+                        Equal.Equals(Path.GetFileName(entry),".portrait.lock") &&
+                        Regular(entry,false) && new FileInfo(entry).Length==0) continue;
                     throw new IOException("撤下头像后游戏目录又出现了映射。请保留资料并核对，勿继续清理。");
+                }
             }
         }
 
@@ -412,7 +437,7 @@ namespace Mymod.Installer
             @"candidates/[a-f0-9]{32}/(?:portrait\.png|original\.bin|record\.json)|(?:team_kits|original_portraits)/[a-f0-9]{32}\.png|" +
             @"generation_jobs/[a-f0-9]{32}/(?:(?:job|input|connection)\.json(?:\.[a-f0-9]{32}\.tmp)?|result\.(?:bin|tmp)|(?:reference|game-portrait|kit)\.png)|" +
             @"backups/" + Timestamp + @"/(?:manifest\.json|config\.xml|portrait(?:-[a-f0-9]{16})?\.png)|runtime/helper\.log(?:\.[0-9]+)?|" +
-            @"uninstall-portraits/(?:active|inactive/[a-f0-9]{32})/(?:r-)?[0-9]+/(?:config\.xml|portrait(?:-[a-f0-9]{16})?\.png))\z",
+            @"uninstall-portraits/(?:[a-f0-9]{32}/)?(?:active|inactive/[a-f0-9]{32})/(?:r-)?[0-9]+/(?:config\.xml|portrait(?:-[a-f0-9]{16})?\.png))\z",
             RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
         // Walk the fixed local directory only. Unrecognized entries and all links go into the backup.
@@ -460,7 +485,7 @@ namespace Mymod.Installer
                     {
                         string rel=dir.Substring(holding.Length+1).Replace('\\','/');
                         if ((File.GetAttributes(dir)&FileAttributes.ReparsePoint)==0 &&
-                            Regex.IsMatch(rel,@"^(?:active(?:/(?:r-)?[0-9]+)?|inactive(?:/[a-f0-9]{32}(?:/(?:r-)?[0-9]+)?)?)$"))
+                            Regex.IsMatch(rel,@"^(?:[a-f0-9]{32}|(?:[a-f0-9]{32}/)?(?:active(?:/(?:r-)?[0-9]+)?|inactive(?:/[a-f0-9]{32}(?:/(?:r-)?[0-9]+)?)?))$"))
                             walk.Push(dir);
                     }
                 }
@@ -568,10 +593,10 @@ namespace Mymod.Installer
             {
                 if (!configured || (!present && disabled.Count == 0)) throw new IOException("现有安装与上次卸载记录不匹配。");
                 string graphics=Child(si,@"Football Manager 27\graphics");
+                bool hasMappings=false;
+                foreach (string path in MappingDirectories(si,runtime)) hasMappings |= Regular(path,true);
                 if (Attributes(Child(runtime,"withdrawn-portraits"))!=null &&
-                    (Attributes(Child(runtime,@"local\uninstall-portraits"))!=null ||
-                     Attributes(Child(graphics,"MymodPortraits"))!=null ||
-                     Attributes(Child(si,@"Football Manager 27\MymodPortraits-Inactive"))!=null))
+                    (Attributes(Child(runtime,@"local\uninstall-portraits"))!=null || hasMappings))
                     throw new IOException("withdrawn-portraits 已有其他文件，请先移开该同名项目再重试。");
                 WithPortraitTool(runtime,catalog,delegate(string python,string script) {
                     Portraits(python,script,runtime,graphics,false,report);
@@ -584,7 +609,7 @@ namespace Mymod.Installer
             }
             Closed();
             CheckOtherPlugins(game,plugin);
-            CheckNoNewMappings(si);
+            CheckNoNewMappings(si,runtime);
             Directory.CreateDirectory(archive);
             string local=Child(runtime,"local");
             int programs=0;
@@ -631,10 +656,12 @@ namespace Mymod.Installer
                 report("已卸载活动插件和后台，移除 " + programs + " 个原版程序文件。");
             }
             Closed();
-            CheckNoNewMappings(si);
+            CheckNoNewMappings(si,runtime);
             if (erasePersonal && Regular(Child(local,"server.lock"),false)) File.Delete(Child(local,"server.lock"));
             if (!Regular(archive,true) || !Regular(runtime,true)) throw new IOException("归档目录发生变化，请核对。");
             Directory.Move(runtime,savedRuntime);
+            string rootsRecord=Child(savedRuntime,@"local\portrait-roots.txt");
+            if (erasePersonal && Regular(rootsRecord,false)) File.Delete(rootsRecord);
             string archivedTool=Child(savedRuntime,ToolName);
             if (KnownFile(savedRuntime,archivedTool))
             {

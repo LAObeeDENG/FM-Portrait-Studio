@@ -70,18 +70,21 @@ class CareerCleanup:
             raise ValueError('此生涯还有未结束的图片任务，暂不能清理照片。')
 
     def _graphics(self):
+        if self.careers.graphics is not None:
+            return self.careers.graphics, self.careers.graphics_major
+        if self.careers.preference is not None:
+            # No successful load yet. Never guess a target after a preference error.
+            return None, None
         settings = self.store.root / 'native-settings.json'
         if not settings.is_file():
-            return None
-        graphics = Path(json.loads(settings.read_text('utf-8-sig'))['graphics_dir']).absolute()
-        if (graphics.name.lower() != 'graphics' or
-                not re.fullmatch(r'Football Manager (?:20)?\d{2}', graphics.parent.name, re.I)):
-            raise ValueError('头像目录配置无效，未清理游戏副本。')
-        return graphics
+            return None, None
+        graphics = Path(json.loads(settings.read_text('utf-8-sig'))['graphics_dir'])
+        major = fm.game_major(graphics.parent.name)
+        return fm.validate_graphics(graphics, major), major
 
     def prune_empty_folders(self):
         """FM needs the empty UID folders for refresh until its process has exited."""
-        graphics = self._graphics()
+        graphics, major = self._graphics()
         if graphics is None:
             return
         active = graphics / fm.PACK
@@ -89,7 +92,6 @@ class CareerCleanup:
         if not active.is_dir() or active.resolve() != active or inactive.resolve() != inactive:
             return
         with self.store.lock, fm._locked(active):
-            major = fm.game_major(graphics.parent.name)
             owners = career_portraits._ownership(self.store.root / 'backups', graphics, major)
             scopes = set()
             for (uid, _), (context, _, _) in owners.items():
@@ -118,11 +120,10 @@ class CareerCleanup:
                        r'(?:team_kits|original_portraits)/[a-f0-9]{32}\.png|'
                        r'backups/\d{8}-\d{6}-[a-f0-9]{32}/(?:portrait(?:-[a-f0-9]{16})?\.png|config\.xml)')
         elif area == 'game':
-            graphics = Path(game_root) / 'graphics' if game_root else self._graphics()
-            if graphics is None:
+            if not game_root:
                 raise ValueError('找不到原游戏头像目录，照片清理仍待完成。')
-            root = graphics.parent
-            if not root.is_absolute() or not re.fullmatch(r'Football Manager (?:20)?\d{2}', root.name, re.I):
+            root = Path(game_root)
+            if not root.is_absolute():
                 raise ValueError('原游戏头像目录无效，已停止清理。')
             allowed = (r'(?:graphics/MymodPortraits|MymodPortraits-Inactive/[a-f0-9]{32})/'
                        r'(?:r-)?[1-9][0-9]{0,18}/(?:portrait(?:-[a-f0-9]{16})?\.png|config\.xml)')
@@ -168,22 +169,37 @@ class CareerCleanup:
                     request.get('reference_url') in image_urls):
                 raise ValueError('其他生涯仍在使用这些照片作为参考，未清理。')
 
-        graphics = self._graphics()
-        if graphics is not None and fm.game_major(graphics.parent.name) == major:
-            owners = career_portraits._ownership(root / 'backups', graphics.resolve(), major)
+        graphics, active_major = self._graphics()
+        roots = {Path(a['graphics_dir']) for key in keys for a in self.store.applications(key)}
+        if graphics is not None and active_major == major:
+            roots.add(graphics)
+        files, total = [], 0
+        registered = fm.registered_graphics(root) if roots else []
+        for directory in sorted(roots):
+            if not (directory / fm.PACK).exists() and not (directory.parent / 'MymodPortraits-Inactive').exists():
+                if not directory.parent.is_dir():
+                    raise ValueError('原头像目录暂不可用，保留此生涯的照片。')
+                continue
+            fm.validate_graphics(directory, major, custom=directory in registered)
+            owners = career_portraits._ownership(root / 'backups', directory.resolve(), major)
             folders = []
-            managed = graphics / fm.PACK
+            managed = directory / fm.PACK
             if managed.exists():
                 folders.extend(p for p in managed.iterdir() if re.fullmatch(r'(?:r-)?[1-9][0-9]{0,18}', p.name))
             for context in contexts:
-                parked = graphics.parent / 'MymodPortraits-Inactive' / career_portraits._scope(context)
+                parked = directory.parent / 'MymodPortraits-Inactive' / career_portraits._scope(context)
                 if parked.exists():
                     folders.extend(parked.iterdir())
             for folder in folders:
                 owner = career_portraits._pack_owner(folder, owners)
                 if owner and owner[0] in contexts:
                     career_portraits._verify_files(folder, owner)
-                    entries.update(('game', path.relative_to(graphics.parent).as_posix()) for path in folder.iterdir())
+                    for path in folder.iterdir():
+                        relative = path.relative_to(directory.parent).as_posix()
+                        content = self._file(('game', relative), directory.parent).read_bytes()
+                        total += len(content)
+                        files.append({'area': 'game', 'path': relative, 'game_root': str(directory.parent),
+                                      'sha256': fm._digest(content)})
 
         for folder in (root / 'backups').glob('*'):
             if not re.fullmatch(r'\d{8}-\d{6}-[a-f0-9]{32}', folder.name):
@@ -203,7 +219,6 @@ class CareerCleanup:
                         if fm._digest(path.read_bytes()) != digest:
                             raise ValueError('头像备份被修改，已保留照片。')
                         entries.add(entry)
-        files, total = [], 0
         for entry in sorted(entries):
             path = self._file(entry)
             if path.is_file():
@@ -211,7 +226,7 @@ class CareerCleanup:
                 total += len(content)
                 files.append({'area': entry[0], 'path': entry[1], 'sha256': fm._digest(content)})
         return {'files': files, 'candidate_count': len(candidates), 'bytes': total,
-                'game_root': str(graphics.parent) if graphics else None}
+                'game_root': str(graphics.parent) if graphics else None, 'game_major': major}
 
     def pending(self):
         items = []
@@ -276,7 +291,7 @@ class CareerCleanup:
                 major = fm.game_major(record['game_version'])
                 receipt = {**plan, 'status': 'pending', 'seen': record.get('last_seen')}
                 changes = {field: {k: v for k, v in data.get(field, {}).items() if k not in keys}
-                           for field in ('accepted', 'game_applied', 'original_portraits')}
+                           for field in ('accepted', 'game_applied', 'other_applications', 'original_portraits')}
                 changes['team_kits'] = [kit for kit in data.get('team_kits', []) if not (
                     kit['save_context'] in contexts and fm.game_major(kit['game_version']) == major)]
                 self._save_receipt(career_id, receipt, **changes, deleted_candidates=deleted,
@@ -285,7 +300,15 @@ class CareerCleanup:
             return {'status': 'deleted', 'career_id': career_id, 'bytes': receipt['bytes']}
 
     def _checked_paths(self, receipt):
-        paths = [self._file(entry, receipt['game_root']) for entry in receipt['files']]
+        roots = {entry.get('game_root', receipt['game_root']) for entry in receipt['files'] if entry['area'] == 'game'}
+        if roots:
+            custom = fm.registered_graphics(self.store.root)
+            for root in roots:
+                if not root:
+                    raise ValueError('找不到原游戏头像目录，照片清理仍待完成。')
+                directory = Path(root) / 'graphics'
+                fm.validate_graphics(directory, receipt.get('game_major', '27'), custom=directory in custom)
+        paths = [self._file(entry, entry.get('game_root', receipt['game_root'])) for entry in receipt['files']]
         # A game UID may have been reused since an interrupted cleanup. Check the
         # entire confirmed set before resuming; never follow a new graphics setting.
         for entry, path in zip(receipt['files'], paths):

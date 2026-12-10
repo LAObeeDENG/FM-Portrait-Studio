@@ -6,7 +6,9 @@ from pathlib import Path
 import re
 import time
 import traceback
+import xml.etree.ElementTree as ET
 
+from . import fm
 from .career_portraits import switch_career_portraits
 from .careers import confirmed_witness
 from .fm import game_major
@@ -107,8 +109,11 @@ def registered_paths(record):
 
 
 class CareerRuntime:
-    def __init__(self, store):
+    def __init__(self, store, preference=None):
         self.store = store
+        self.preference = preference
+        self.graphics = None
+        self.graphics_major = None
         self.path = store.root / 'careers.json'
         self.records = json.loads(self.path.read_text('utf-8')) if self.path.exists() else []
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='fm-career')
@@ -124,18 +129,30 @@ class CareerRuntime:
             self.attribute_future.cancel()
             self.attribute_future = None
 
-    def _settings(self, version):
+    def _settings(self, major):
         settings = json.loads((self.store.root / 'native-settings.json').read_text('utf-8-sig'))
         if not settings.get('enabled'):
             raise ValueError('本机头像目录尚未启用。')
-        graphics = Path(settings['graphics_dir'])
-        if game_major(graphics.parent.name) != game_major(version):
-            raise ValueError('当前游戏版本与头像目录不一致。')
-        return graphics
+        if major == '27' and self.preference is not None:
+            try:
+                xml = ET.parse(self.preference)
+            except FileNotFoundError:
+                pass  # FM does not create this file until the location is changed.
+            except (ET.ParseError, LookupError) as error:
+                raise ValueError('无法读取 FM 用户目录，请在游戏偏好设置中重新确认。') from error
+            else:
+                values = xml.findall("./string[@id='value']")
+                if xml.getroot().tag != 'record' or len(values) != 1 or not values[0].get('value'):
+                    raise ValueError('FM 用户目录设置无效，请在游戏偏好设置中重新确认。')
+                root = Path(values[0].get('value'))
+                return fm.validate_graphics(root / 'graphics', major, custom=True)
+        return fm.validate_graphics(settings['graphics_dir'], major)
 
     def _switch(self, context, aliases=()):
         current = self.current
-        result = switch_career_portraits(self._settings(current['game_version']), self.store.root / 'backups',
+        if self.graphics is None:
+            return
+        result = switch_career_portraits(self.graphics, self.store.root / 'backups',
                                         game_version=current['game_version'], career_key=context,
                                         legacy_contexts=aliases)
         current['refresh'].update({uid: False for uid in result['deactivated']})
@@ -149,10 +166,16 @@ class CareerRuntime:
                 self.future.cancel()
             self.future = None
             self._clear_attributes()
+            previous = self.graphics
+            self.graphics = None
             pending = dict(self.current['refresh']) if self.current and self.current['status'] != 'ready' else {}
             self.current = {'session_id': session_id, 'load_id': load_id, 'game_version': version,
-                            'status': 'loading', 'message': '正在识别当前生涯…', 'refresh': pending}
+                            'status': 'loading', 'message': '正在识别当前生涯…', 'refresh': {}}
             try:
+                self.graphics_major = game_major(version)
+                self.graphics = self._settings(self.graphics_major)
+                if self.graphics == previous:
+                    self.current['refresh'] = pending
                 self._switch(None)
             except (OSError, ValueError) as error:
                 self.current.update(status='error', message=str(error))
@@ -423,6 +446,8 @@ class CareerRuntime:
 
     def _result(self):
         result = {k: v for k, v in self.current.items() if k not in ('legacy', 'refresh')}
+        if self.graphics is not None:
+            result['graphics_dir'] = str(self.graphics)
         result['refresh_targets'] = [{'player_id': uid, 'active': active} for uid, active in self.current['refresh'].items()]
         return result
 

@@ -166,16 +166,9 @@ class GenerationJobs:
                 # Snapshot attachments as well as text: replacing a kit later must not change this task.
                 inputs = []
                 for ref in brief['references']:
-                    source = self.store.root / ref['path']
-                    if ref['purpose'] == 'identity':
-                        with self.store.lock:
-                            accepted = next((c for c in self.store.data['candidates']
-                                             if c['id'] == brief['reference_id'] and c['player_key'] == player_key), None)
-                        if accepted:
-                            original = self.store.root / 'candidates' / accepted['id'] / 'original.bin'
-                            if original.is_file():
-                                source = original
-                    shutil.copyfile(source, folder / ref['filename'])
+                    with self.store.lock:
+                        source = self.store.reference_source(brief, ref, prefer_original=True)
+                        shutil.copyfile(source, folder / ref['filename'])
                     inputs.append({'purpose': ref['purpose'], 'filename': ref['filename'],
                                    'source_path': str(source.relative_to(self.store.root))})
                 brief['reference_inputs'] = inputs

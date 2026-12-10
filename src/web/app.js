@@ -19,6 +19,7 @@ const candidates = () => (state?.candidates || []).filter((c) => c.player_key ==
 const acceptedId = () => state?.accepted?.[playerKey];
 const selectedStyle = () => document.querySelector('input[name="style"]:checked').value;
 const ownRequests = () => (state?.requests || []).filter((r) => r.player_key === playerKey);
+const missingFace = () => request?.reference_id && !candidates().some((c) => c.id === request.reference_id);
 const canSetKit = (p) => Boolean(p?.club && p.game_version && p.save_context);
 const kitFor = (p, kits) => canSetKit(p) && kits?.find((k) =>
   k.club === p.club && k.game_version === p.game_version && k.save_context === p.save_context &&
@@ -46,7 +47,7 @@ async function api(path, data) {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
     });
   } catch {
-    throw new Error('无法连接本机服务。请确认开发后台仍在运行，然后重试。');
+    throw new Error('无法连接本机服务。请确认 python run.py 仍在运行，然后重试。');
   }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || '本机服务返回了错误，请重试。');
@@ -138,8 +139,9 @@ function renderRequest() {
   byId('prompt-text').value = request?.text || '';
   const attachments = request?.references || [];
   const face = attachments.find((item) => item.purpose === 'identity');
-  byId('ref-link-row').hidden = !request?.reference_url;
-  if (request?.reference_url) {
+  const missing = missingFace();
+  byId('ref-link-row').hidden = !request?.reference_url || missing;
+  if (request?.reference_url && !missing) {
     byId('ref-link').href = request.reference_url;
     byId('ref-link').textContent = '打开身份参考图 · ' + (face?.filename || 'reference.png') + ' ↗';
   } else byId('ref-link').removeAttribute('href');
@@ -162,7 +164,9 @@ function renderRequest() {
     if (kitFile.filename || kitFile.path) row.append(' ' + (kitFile.filename || kitFile.path));
     kitNotes.push(row);
   }
-  if (!request?.reference_url && face) {
+  if (missing) {
+    kitNotes.push(element('p', '参考头像已删除。再次生成请重新准备描述。'));
+  } else if (!request?.reference_url && face) {
     kitNotes.push(element('p', '身份附图只用于保留人脸 · ' + (face.filename || face.path || '见导出包')));
   }
   byId('request-kit').replaceChildren(...kitNotes);
@@ -367,6 +371,7 @@ byId('copy-prompt').addEventListener('click', () => operate(async () => {
       return;
     }
   }
+  if (missingFace()) return notice('已复制历史描述。参考头像已删除，再次生成请重新准备描述。');
   const parts = [];
   if (request.reference_url || request.references?.some((item) => item.purpose === 'identity')) parts.push('身份参考图');
   if (request.references?.some((item) => item.purpose === 'kit')) parts.push('球衣参考图');

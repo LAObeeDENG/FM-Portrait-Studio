@@ -26,11 +26,10 @@ internal sealed class GamePortraits
     private bool _started;
     private readonly bool _reloadPanels;
 
-    internal GamePortraits(Target[] targets, bool reloadPanels = true)
+    internal GamePortraits(string? graphicsDir, Target[] targets, bool reloadPanels = true)
     {
         _reloadPanels = reloadPanels;
-        string pack = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            "Sports Interactive", "Football Manager 27", "graphics", "MymodPortraits");
+        string pack = PortraitPaths.Pack(graphicsDir);
         foreach (var target in targets)
         {
             if (!Regex.IsMatch(target.PlayerId, @"\A(?:r-)?[1-9][0-9]{0,18}\z"))

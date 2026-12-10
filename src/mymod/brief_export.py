@@ -56,7 +56,7 @@ def export_request(store, request):
             bundle.mkdir()
             for ref in refs:
                 try:
-                    shutil.copyfile(store.root / ref['path'], bundle / ref['filename'])
+                    shutil.copyfile(store.reference_source(request, ref), bundle / ref['filename'])
                 except FileNotFoundError:
                     raise ValueError(f"参考图 {ref['filename']} 的源文件缺失，无法导出。") from None
             (bundle / 'prompt.txt').write_bytes(request['text'].encode('utf-8'))

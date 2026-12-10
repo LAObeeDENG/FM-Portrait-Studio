@@ -245,7 +245,8 @@ public sealed partial class Plugin
                 {
                     try
                     {
-                        if (response.Targets.Length > 0) _careerScan = new GamePortraits(response.Targets, reloadPanels: !clearUnknown);
+                        if (response.Targets.Length > 0)
+                            _careerScan = new GamePortraits(response.GraphicsDir, response.Targets, reloadPanels: !clearUnknown);
                     }
                     catch (Exception error)
                     {

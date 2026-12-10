@@ -7,23 +7,30 @@ namespace Mymod.FM27;
 // can supply appearance data or a reference texture.
 internal struct PortraitSelection<T> where T : class
 {
-    private bool _hasNewgen;
+    private T? _stock, _newgen;
     private int _visible;
-    internal T? Image { get; private set; }
-    internal bool Conflict => _hasNewgen && _visible != 1;
+    private bool _hasNewgen;
+    internal bool NeedsLookup => _stock == null && _newgen == null;
+    internal bool Conflict => _hasNewgen && (_visible == 0 || (_visible > 1 && _stock != null));
+    // All newgen controls passed here have the exact same current-player address.
+    internal T? MappingImage => Conflict ? null : _newgen ?? _stock;
+    internal T? Image => _visible > 1 ? null : MappingImage;
+
+    // Keep the existing precedence of a single visible newgen over a stock placeholder.
+    internal bool ConflictsWith(bool newgenTarget) =>
+        newgenTarget ? _stock != null && _visible != 1 : _hasNewgen;
 
     internal void AddStock(T image)
     {
-        if (!_hasNewgen) Image ??= image;
+        _stock ??= image;
     }
 
     internal void AddNewgen(T? visible)
     {
-        if (!_hasNewgen) Image = null;
         _hasNewgen = true;
         if (visible == null) return;
         _visible++;
-        Image = _visible == 1 ? visible : null;
+        _newgen ??= visible;
     }
 }
 
@@ -31,6 +38,9 @@ internal struct PortraitSelection<T> where T : class
 // names (including numeric fallbacks from Enum.ToString) do not yield a fact.
 internal static class AppearanceValues
 {
+    internal static bool MaleRegistry(string name) =>
+        name is "PlayerPortraitRenderMale_HairRegistry" or "PlayerPortraitRenderMale_HairRegistry_Update2";
+
     internal static bool CurrentResource(string id, string? address) =>
         long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 &&
         id == number.ToString(CultureInfo.InvariantCulture) && address == "newgen_" + id;

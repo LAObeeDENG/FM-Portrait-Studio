@@ -37,6 +37,79 @@ class UninstallPortraitTests(unittest.TestCase):
     def remove(self, apply=True):
         return uninstall(self.runtime, self.graphics, apply)
 
+    def test_custom_root_and_default_are_checked_before_either_moves(self):
+        self.put('A', 'red')
+        default, original = self.graphics, self.active
+        self.graphics = self.runtime.parent / '外置' / '自定义' / 'graphics'
+        self.graphics.parent.mkdir(parents=True)
+        self.active = self.graphics / fm.PACK
+        self.put('B', 'green')
+        (self.local / 'portrait-roots.txt').write_text(f'{self.graphics}\n{default}\n', encoding='utf8')
+        self.graphics = default
+        foreign = self.active / 'unknown'
+        foreign.touch()
+        with self.assertRaises(ValueError):
+            self.remove()
+        self.assertTrue((original / 'r-123/config.xml').is_file())
+        foreign.unlink()
+        self.assertEqual(self.remove(False)['active'], 2)
+        self.assertEqual(self.remove()['active'], 2)
+        self.assertEqual(len(list(self.holding.rglob('config.xml'))), 2)
+        self.assertFalse(self.active.exists())
+        self.assertEqual(self.remove()['active'], 0)
+
+    def test_missing_custom_directory_list_cannot_orphan_mappings(self):
+        default = self.graphics
+        self.graphics = self.runtime.parent / 'FM 用户资料' / 'graphics'
+        self.graphics.parent.mkdir()
+        self.active = self.graphics / fm.PACK
+        self.put('A', 'blue')
+        self.graphics = default
+        for apply in (False, True):
+            with self.assertRaisesRegex(ValueError, '目录记录'):
+                self.remove(apply)
+            self.assertTrue((self.active / 'r-123/config.xml').is_file())
+
+    def test_custom_record_is_not_proof_of_ownership(self):
+        self.put('A', 'red')
+        custom = self.runtime.parent / '用户目录' / 'graphics'
+        foreign = custom / fm.PACK / 'r-123/config.xml'
+        foreign.parent.mkdir(parents=True)
+        foreign.write_bytes((self.active / 'r-123/config.xml').read_bytes())
+        record = self.local / 'portrait-roots.txt'
+        for path in (custom, Path('relative/graphics'), self.runtime.parent / 'FM26' / 'graphics'):
+            if path.is_absolute():
+                (path / fm.PACK).mkdir(parents=True, exist_ok=True)
+            record.write_text(str(path), encoding='utf8')
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                self.remove()
+            self.assertTrue((self.active / 'r-123/config.xml').is_file())
+            self.assertTrue(foreign.is_file())
+            self.assertFalse(self.holding.exists())
+
+    def test_cross_drive_interrupted_source_cleanup_resumes(self):
+        self.put('A', 'red')
+        actual = Path.unlink
+        def interrupt(path, *args, **kwargs):
+            if path == self.active / 'r-123/portrait.png':
+                raise PermissionError('busy')
+            return actual(path, *args, **kwargs)
+
+        with patch('scripts.uninstall_portraits.cross_drive', return_value=True):
+            with patch.object(Path, 'unlink', interrupt), self.assertRaises(PermissionError):
+                self.remove()
+            self.assertFalse((self.active / 'r-123/config.xml').exists())
+            self.assertTrue((self.holding / 'active/r-123/config.xml').exists())
+            image = self.active / 'r-123/portrait.png'
+            original = image.read_bytes()
+            image.write_bytes(b'changed')
+            with self.assertRaises(ValueError):
+                self.remove()
+            self.assertEqual(image.read_bytes(), b'changed')
+            image.write_bytes(original)
+            self.remove()
+            self.assertFalse(self.active.exists())
+
     def test_unused_install_preview_is_read_only(self):
         self.assertEqual(self.remove(False), dict(status='ok', active=0, inactive=0))
         self.assertEqual(list(self.local.iterdir()), [])

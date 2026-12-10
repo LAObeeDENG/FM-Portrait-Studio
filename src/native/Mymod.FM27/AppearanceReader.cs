@@ -67,7 +67,7 @@ internal static class AppearanceReader
             }
             AddStyle("hair_style", head, "HairIndex");
             AddStyle("facial_hair_style", beard, "FacialHairIndex");
-            const string palette = "FM27 27.1.1 HairLit natural palette CLZ_HAIR_NATURAL_LUT, slice 0";
+            const string palette = "FM27 HairLit natural palette CLZ_HAIR_NATURAL_LUT, slice 0";
             Add("hair_colour", AppearanceValues.HairColour(look.HairColour, look.HairLength.ToString()),
                 $"HairColour: Int32 {look.HairColour}; HairLength={look.HairLength}; {palette}");
             Add("facial_hair_colour", AppearanceValues.FacialHairColour(look.FacialHairColour, look.FacialHairStyle.ToString()),

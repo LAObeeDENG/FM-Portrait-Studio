@@ -21,7 +21,7 @@ using UnityEngine.UIElements;
 
 namespace Mymod.FM27;
 
-[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.5")]
+[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.6")]
 public sealed partial class Plugin : BasePlugin
 {
     internal static Plugin? Instance;
@@ -289,7 +289,7 @@ public sealed partial class Plugin : BasePlugin
         string model = _modelId ?? throw new InvalidOperationException("请先选择生图模型。");
         if (useOriginal && (identityMode != "redesign" || _original == null))
             throw new InvalidOperationException("本次无法使用该球员的原始3D头像。");
-        var portrait = OriginalPortrait.Find(page.Scope, context.PlayerId);
+        var portrait = page.FindPortrait(context.PlayerId);
         var profile = ProfileReader.Read(root, page, context.PlayerId, portrait);
         var original = useOriginal ? _original : null;
         var png = original?.Png(portrait.Image, context.PlayerId);
@@ -319,15 +319,12 @@ public sealed partial class Plugin : BasePlugin
 
     private void CheckPortraitTarget(NativeClient.Context context, PlayerPage page)
     {
-        if (context.PortraitTarget == "r-" + context.PlayerId) return;
         if (context.PortraitTarget == null)
             throw new InvalidOperationException("未识别头像，请重新打开球员资料页。");
-        // A portrait can finish loading after the panel opens. Even duplicate
-        // newgen controls rule out a numeric target.
-        string newgen = "newgen_" + context.PlayerId;
-        foreach (var element in Elements(page.Scope))
-            if (element.TryCast<SI.UI.Image>()?.m_imageAddressableID == newgen)
-                throw new InvalidOperationException("检测到随机人头像，请重新打开面板核对。");
+        // A late UI binding can disagree with the mapping retained by the backend.
+        var portrait = page.FindPortrait(context.PlayerId);
+        if (portrait.ConflictsWith(context.PortraitTarget == "r-" + context.PlayerId))
+            throw new InvalidOperationException("头像信息不一致，请重新打开球员资料页。");
     }
 
     // Only Update touches Unity UI. Reopening or changing player drops the old
@@ -346,7 +343,7 @@ public sealed partial class Plugin : BasePlugin
             PortraitSelection<SI.UI.Image> portrait = default;
             try
             {
-                portrait = OriginalPortrait.Find(page.Scope, id);
+                portrait = page.FindPortrait(id);
                 profile = ProfileReader.Read(root, page, id, portrait);
             }
             catch (Exception error)
@@ -601,7 +598,8 @@ public sealed partial class Plugin : BasePlugin
                     _context = _refreshing.Context with { PortraitTarget = _refreshing.TargetId };
                     _panel.SetPortraitTarget(_refreshing.TargetId);
                 }
-                _adoptScan = new GamePortraits(new[] { new GamePortraits.Target(_refreshing.TargetId, _refreshing.CandidateId != null) });
+                _adoptScan = new GamePortraits(_refreshing.GraphicsDir,
+                    new[] { new GamePortraits.Target(_refreshing.TargetId, _refreshing.CandidateId != null) });
                 if (_viewId == _refreshing.Context.ViewId) _panel.SetStatus("正在刷新游戏头像…");
             }
             catch (Exception error)

@@ -15,7 +15,7 @@ from package_uninstaller import build_uninstaller
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src'
 SCRIPTS = ROOT / 'tools/scripts'
-VERSION = '0.7.5'
+VERSION = '0.7.6'
 NATIVE = SRC / 'native/Mymod.FM27'
 INSTALLER = SRC / 'native/Mymod.Installer'
 PORTABLE = ROOT / 'local/tools/portable-python-3.13.17/python'
@@ -35,9 +35,9 @@ UNUSED_IMAGE_EXTENSIONS = frozenset({
     'packages/PIL/_imagingft.cp313-win_amd64.pyd',
 })
 CS = '''AppearanceReader AppearanceValues CareerCleanupPrompt CareerLoad CareerSave GameKitReader
-GamePortraits HairModelReader NativeClient NativeClient.Generation NativeHelper OriginalPortrait
+GamePortraits HairModelReader NativeClient NativeClient.Generation NativeHelper OriginalPortrait PortraitCallback
 Panel PersonFlagReader PlayerId PlayerTeamReader TeamContext Plugin Plugin.Career Plugin.Cleanup Plugin.Generation Plugin.Materials PlayerPage PortraitMenu PortraitPng ProfileReader
-WindowsImagePicker'''.split()
+PortraitPaths WindowsImagePicker'''.split()
 MODULES = '''__init__ beard_models brief_export career_cleanup career_portraits career_runtime careers fm
 generation generation_jobs hair_models helper_runtime image_api kits locking models native_bridge portrayal
 portrayal_catalog profile_data provider_config providers saved_attributes server store'''.split()

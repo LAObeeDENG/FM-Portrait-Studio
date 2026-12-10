@@ -58,6 +58,58 @@ class NativeRestoreTests(unittest.TestCase):
     def switch(self, career):
         return switch_career_portraits(self.graphics, self.store.root / 'backups', game_version='FM27', career_key=career)
 
+    def test_fm_preference_binds_switch_apply_restore_and_refresh_to_one_root(self):
+        custom = self.graphics.parents[1] / '足球经理 & 资料'
+        custom.mkdir()
+        pref = self.store.root / 'user_data_location.xml'
+        self.careers.preference = pref
+        pref.write_text(f'<record><string id="value" value="{str(custom).replace("&", "&amp;")}"/></record>', 'utf8')
+        original = (self.pack / 'config.xml').read_bytes()
+        result = self.careers.begin('new', 'one', 'FM27')
+        self.assertEqual(result['graphics_dir'], str(custom / 'graphics'))
+        self.ready('A')
+        self.assertFalse(self.panel()['can_restore_original'])
+        pref.unlink()  # Changing the preference must not redirect a pending write.
+        changed = self.bridge.apply({**self.player, 'candidate_id': self.candidate})
+        self.assertEqual(changed['graphics_dir'], result['graphics_dir'])
+        target = custom / 'graphics' / 'MymodPortraits' / 'r-101' / 'config.xml'
+        self.assertTrue(target.is_file())
+        self.careers._switch(None)
+        self.assertFalse(target.exists())
+        self.careers._switch('A')
+        self.assertTrue(target.is_file())
+        restored = self.bridge.restore(self.player)
+        self.assertEqual(restored['graphics_dir'], result['graphics_dir'])
+        self.assertFalse(target.exists())
+        self.assertEqual((self.pack / 'config.xml').read_bytes(), original)
+        self.assertEqual((self.store.root / 'portrait-roots.txt').read_text('utf8').splitlines(), [result['graphics_dir']])
+        pref.write_text(f'<record><string id="value" value="{self.graphics.parent}"/></record>', 'utf8')
+        self.assertEqual(self.careers.begin('next', 'two', 'FM27')['graphics_dir'], str(self.graphics))
+        self.careers._switch('A')
+        self.ready('A')
+        self.assertEqual(self.panel()['applied_candidate_id'], self.candidate)
+        self.bridge.restore(self.player)
+        self.assertFalse((self.pack / 'config.xml').exists())
+        pref.unlink()
+        self.assertEqual(self.careers.begin('last', 'three', 'FM27')['graphics_dir'], str(self.graphics))
+
+    def test_bad_preference_does_not_fall_back_to_default_or_park_its_portraits(self):
+        pref = self.store.root / 'user_data_location.xml'
+        self.careers.preference = pref
+        other = self.graphics.parents[1] / 'Football Manager 26'
+        other.mkdir()
+        install = other.parent / 'install'
+        install.mkdir()
+        (install / 'fm.exe').touch()
+        for i, value in enumerate(['<record>', '<record/>', 'relative', str(other), str(other / 'missing'),
+                                   str(install), str(self.graphics), str(other.anchor)]):
+            xml = value if value.startswith('<') else f'<record><string id="value" value="{value}"/></record>'
+            pref.write_text(xml, 'utf8')
+            result = self.careers.begin('new', str(i), 'FM27')
+            self.assertEqual(result['status'], 'error', value)
+            self.assertTrue((self.pack / 'config.xml').is_file())
+        self.assertEqual(list(other.iterdir()), [])
+
     def test_restore_retry_reapply_and_restore_again_reject_late_receipts(self):
         first = self.bridge.restore(self.player)
         self.assertIsNone(first['candidate_id'])

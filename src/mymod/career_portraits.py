@@ -93,11 +93,8 @@ def _empty_folder(path):
 def switch_career_portraits(graphics_dir, backup_root, *, game_version, career_key, legacy_contexts=()):
     """Run on a verified career change (None on unload). Return target IDs needing refresh."""
     major = fm.game_major(game_version)
-    graphics = _unlinked(Path(graphics_dir).absolute())
-    game = _unlinked(graphics.parent)
-    if (graphics.name.lower() != "graphics" or not game.is_dir()
-            or not re.fullmatch(r"Football Manager (?:20)?" + major, game.name, re.I)):
-        raise ValueError("请选择已核对版本的 FM 用户 graphics 目录。")
+    graphics = fm.validate_graphics(graphics_dir, major, custom=True)
+    game = graphics.parent
     managed = _unlinked(graphics / fm.PACK)
     inactive = _unlinked(game / "MymodPortraits-Inactive")
     backups = _unlinked(Path(backup_root).absolute())

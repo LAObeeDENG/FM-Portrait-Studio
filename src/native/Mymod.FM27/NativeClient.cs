@@ -22,10 +22,13 @@ internal sealed partial class NativeClient
     internal sealed record Brief(string Id, string Text, string KitSummary, string PortrayalSummary, string? PortraitTarget);
     internal sealed record Kit(string Summary, string? Club, bool HasOverride, byte[]? Thumbnail);
     internal sealed record Imported(Portraits Portraits, int Count, string[] Errors);
-    internal sealed record Applied(Context Context, string? CandidateId, string TargetId, string OperationId);
+    internal sealed record Applied(Context Context, string? CandidateId, string TargetId, string OperationId, string? GraphicsDir);
     internal sealed record CleanupItem(string CareerId, string Label, int Count, long Bytes);
     internal sealed record Career(string Status, string? SaveContext, string? CareerId, string? SnapshotId, string Message, bool RestartRequired,
-        GamePortraits.Target[] Targets);
+        string? GraphicsDir, GamePortraits.Target[] Targets);
+
+    private static string? GraphicsDir(JsonElement body) =>
+        body.TryGetProperty("graphics_dir", out var dir) && dir.ValueKind == JsonValueKind.String ? dir.GetString() : null;
 
     internal Task<Career> BeginCareer(string loadId) =>
         CareerPost("begin", new { session_id = _sessionId, load_id = loadId, game_version = "FM27" });
@@ -64,6 +67,7 @@ internal sealed partial class NativeClient
             body.TryGetProperty("snapshot_id", out var snapshot) ? snapshot.GetString() : null,
             body.GetProperty("message").GetString() ?? "",
             body.TryGetProperty("restart_required", out var restart) && restart.GetBoolean(),
+            GraphicsDir(body),
             body.TryGetProperty("refresh_targets", out var targets) ? targets.EnumerateArray()
                 .Select(t => new GamePortraits.Target(t.GetProperty("player_id").GetString()!, t.GetProperty("active").GetBoolean())).ToArray()
                 : Array.Empty<GamePortraits.Target>());
@@ -291,7 +295,8 @@ internal sealed partial class NativeClient
         if (body.GetProperty("candidate_id").GetString() != candidateId ||
             body.GetProperty("mode").GetString() != (candidateId == null ? "original" : "candidate"))
             throw new InvalidOperationException("头像操作回执与本次选择不匹配。");
-        return new Applied(context, candidateId, body.GetProperty("portrait_target_id").GetString()!, body.GetProperty("operation_id").GetString()!);
+        return new Applied(context, candidateId, body.GetProperty("portrait_target_id").GetString()!,
+            body.GetProperty("operation_id").GetString()!, GraphicsDir(body));
     }
 
     internal async Task RecordRefresh(Applied applied, bool succeeded, string message)

@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from itertools import chain
+from . import fm
 from .store import Store
 from .kits import preview_kit, kit_role, team_profile
 from pathlib import Path
@@ -181,7 +182,7 @@ class NativeBridge:
             accepted_id = data["accepted"].get(player_key)
             accepted = next((candidate for candidate in candidates if candidate["id"] == accepted_id), None)
             reference_url = accepted["image_url"] if accepted and self.store.image_path(accepted_id).is_file() else None
-            applied = deepcopy(data.get('game_applied', {}).get(player_key))
+            applied = deepcopy(self.store.application(player_key, self.careers.graphics if self.careers else None))
             refreshed = bool(applied and applied['refresh_status'] == 'completed')
             original_active = refreshed and applied.get('mode') == 'original'
             current = refreshed and applied['portrait_target_id'] == view.get('portrait_target_id')
@@ -330,11 +331,16 @@ class NativeBridge:
             _, view = self._view(body)
             if not self.careers and config.get('save_context') != view['save_context']:
                 raise ValueError('当前存档未启用头像应用，请先核对存档配置。')
+            default = Path(config['graphics_dir'])
+            graphics = self.careers.graphics if self.careers else None
+            if graphics is None:
+                graphics = fm.validate_graphics(default, fm.game_major(view['game_version']))
             if original:
-                result = self.store.restore_game(view['player_key'], view, Path(config['graphics_dir']))
+                result = self.store.restore_game(view['player_key'], view, graphics)
             else:
-                result = self.store.apply_game(view['player_key'], body.get('candidate_id'), view,
-                                               Path(config['graphics_dir']))
+                if graphics != default:
+                    fm.remember_graphics(self.store.root, graphics)
+                result = self.store.apply_game(view['player_key'], body.get('candidate_id'), view, graphics)
         return {**result, 'view_id': view_id, 'player_key': view['player_key']}
 
     def career(self, action, body):

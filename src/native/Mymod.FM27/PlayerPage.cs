@@ -193,6 +193,47 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
             ? uid : null;
     }
 
+    internal PortraitSelection<SI.UI.Image> FindPortrait(string id)
+    {
+        PortraitSelection<SI.UI.Image> result = default;
+        if (Identity.Id != id) return result;
+        string person = "person_" + id, newgen = "newgen_" + id;
+        void Scan(VisualElement scope)
+        {
+            foreach (var element in Plugin.Elements(scope))
+            {
+                if (element.TryCast<SI.UI.Image>() is not {} image) continue;
+                var address = image.m_imageAddressableID;
+                if (address == newgen) result.AddNewgen(OriginalPortrait.Displayed(image) ? image : null);
+                else if (address == person && OriginalPortrait.Displayed(image)) result.AddStock(image);
+            }
+        }
+
+        Scan(Scope);
+        if (result.NeedsLookup && ExtraPortraitScope(id) is {} extra) Scan(extra);
+        return result;
+    }
+
+    private VisualElement? ExtraPortraitScope(string id)
+    {
+        // Resolve only sets a separate menu header after matching both player IDs.
+        if (MenuHeader.Pointer != Header.Pointer)
+            return Scope.Contains(MenuHeader) || MenuHeader.Contains(Scope) ? null : MenuHeader;
+        if (Scope.Pointer != Header.Pointer) return null;
+
+        var report = Header.parent;
+        while (report != null && report.name != "PlayerReport") report = report.parent;
+        if (report == null) return null;
+        VisualElement? extra = null;
+        foreach (var node in report.Query<VisualElement>("PlayerReportHeaderRemapper", (string?)null).ToList())
+        {
+            if (!Shown(node) || Header.Contains(node) || node.Contains(Header) || Plugin.BoundId(node) != id) continue;
+            if (extra != null) return null;
+            extra = node;
+        }
+        return extra;
+    }
+
     internal (bool Newgen, string Evidence)? PortraitTarget(string id, SI.UI.Image? image)
     {
         if (Identity.Id != id) return null;

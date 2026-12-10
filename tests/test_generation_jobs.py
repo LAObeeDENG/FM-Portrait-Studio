@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 from mymod.generation_jobs import GenerationJobs
+from mymod.brief_export import export_request
 from mymod.image_api import ApiError, SubmissionUnknown
 from mymod.locking import DataLock
 from mymod.server import make_server
@@ -180,6 +181,30 @@ class GenerationJobTests(unittest.TestCase):
         self.adapter.submit.assert_called_once()
         self.adapter.download.assert_called_once()
 
+    def test_removed_reference_blocks_old_generation_and_new_export_even_if_file_is_busy(self):
+        first = self.store.prompt(self.a, 'studio')
+        old = self.store.save_candidate(first['id'], 'old.png', png('red', (45, 45)))
+        self.store.accept(self.a, old)
+        saved = self.store.prompt(self.a, 'studio', identity_mode='preserve')
+        bundle = export_request(self.store, saved)
+        stale = self.store.prompt(self.a, 'match', identity_mode='preserve')
+        new = self.store.save_candidate(first['id'], 'new.png', png('blue', (45, 45)))
+        self.store.accept(self.a, new)
+        unlink = Path.unlink
+        def busy(file, *args, **kwargs):
+            if file.name == 'original.bin':
+                raise PermissionError('busy')
+            return unlink(file, *args, **kwargs)
+        with patch.object(Path, 'unlink', busy), self.assertRaisesRegex(OSError, '重试'):
+            self.store.delete_candidate(self.a, old)
+        self.assertEqual(export_request(self.store, saved), bundle)
+        with self.assertRaisesRegex(ValueError, '重新准备'):
+            export_request(self.store, stale)
+        with self.assertRaisesRegex(ValueError, '重新准备'):
+            self.jobs.start(stale['id'], self.a)
+        self.assertFalse((self.jobs.root / stale['id']).exists())
+        self.factory.assert_not_called()
+
     def test_saved_receipt_resumes_with_original_player_connection_and_files(self):
         face = png('red', (900, 1000))
         approved_brief = self.store.prompt(self.a, 'studio', provider_id='manual', model_id='manual')
@@ -206,6 +231,9 @@ class GenerationJobTests(unittest.TestCase):
         try:
             self.assertTrue(entered.wait(5))
             self.assertEqual(self.jobs.start(job_id, self.a)['id'], job_id)
+            replacement = self.store.save_candidate(approved_brief['id'], 'new.png', png('blue', (48, 48)))
+            self.store.accept(self.a, replacement)
+            self.store.delete_candidate(self.a, approved)
             with self.assertRaises(ValueError):
                 self.jobs.start(job_id, self.b)
             self.store.select(self.b)
@@ -246,7 +274,7 @@ class GenerationJobTests(unittest.TestCase):
         saved_inputs = candidate['generation']['reference_inputs']
         self.assertEqual([r['purpose'] for r in saved_inputs], ['identity', 'kit'])
         self.assertEqual(Path(saved_inputs[0]['source_path']), Path('candidates') / approved / 'original.bin')
-        self.assertEqual(self.store.data['accepted'], {self.a: approved})
+        self.assertEqual(self.store.data['accepted'], {self.a: replacement})
         self.assertFalse(self.store.data.get('game_applied'))
         image = self.store.image_path(candidate['id'])
         self.assertEqual((image.parent / 'original.bin').read_bytes(), original)

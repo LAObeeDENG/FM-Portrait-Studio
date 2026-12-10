@@ -17,6 +17,8 @@
 
 ## 头像隔离与刷新
 
+读档时读取 FM27 偏好设置中的 `user_data_location.xml`，没有该文件时沿用安装配置。后台将本次使用的 `graphics` 路径返回给游戏刷新。更换目录不会自动迁移旧图，各目录的采用记录分别保留。
+
 同版本共用 `graphics`。[切换逻辑](../../src/mymod/career_portraits.py) 先按备份核对所有权，只在 `graphics/MymodPortraits` 和扫描范围外的 `MymodPortraits-Inactive` 之间移动本项目头像包。遇到未知文件、第三方映射或路径冲突就停止，移动失败按逆序回滚。
 
 写盘和[游戏刷新](../../src/native/Mymod.FM27/GamePortraits.cs) 分别记录。插件重扫受影响的目录，核对目标索引后才确认刷新成功。恢复游戏原头像只撤下本项目映射，保留候选、认可人脸和历史请求。

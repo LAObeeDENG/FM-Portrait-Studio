@@ -512,6 +512,21 @@ class Store:
         if not any(folder.iterdir()):
             folder.rmdir()
 
+    def reference_source(self, request, ref, *, prefer_original=False):
+        """Caller holds the store lock through copying. Never substitute a newer face."""
+        source = self.root / ref['path']
+        if ref['purpose'] != 'identity':
+            return source
+        cid = request.get('reference_id')
+        if not cid or not any(c['id'] == cid and c['player_key'] == request['player_key']
+                              for c in self.data['candidates']):
+            raise ValueError('这份描述的参考头像已删除，请重新准备描述。')
+        portrait = self.root / 'candidates' / cid / 'portrait.png'
+        if source != portrait:
+            raise ValueError('参考头像与描述不匹配，请重新准备描述。')
+        original = portrait.with_name('original.bin')
+        return original if prefer_original and original.is_file() else portrait
+
     def delete_candidate(self, key, candidate_id):
         with self.lock:
             deleted = self.data.get('deleted_candidates', {})
@@ -529,14 +544,9 @@ class Store:
             if not tombstone:
                 if self.data['accepted'].get(key) == candidate_id:
                     raise ValueError('这张照片仍是认可人脸。请先认可另一张照片。')
-                applied = self.data.get('game_applied', {}).get(key, {})
-                if candidate_id in (applied.get('candidate_id'), applied.get('previous_candidate_id')):
+                if any(candidate_id in (a.get('candidate_id'), a.get('previous_candidate_id'))
+                       for a in self.applications(key)):
                     raise ValueError('游戏头像应用或恢复记录仍在使用这张照片，无法删除。')
-                image_path = f'candidates/{candidate_id}/portrait.png'
-                if any(r.get('reference_url') == f'/images/{candidate_id}.png' or
-                       any(ref['path'] == image_path for ref in r.get('references', []))
-                       for r in self.data['requests']):
-                    raise ValueError('已有描述使用这张身份参考图；删除会使参考图无法打开。')
                 record = {k: candidate[k] for k in ('player_key', 'request_id', 'original_sha256', 'generation_job_id')
                           if k in candidate}
                 record.update(deleted_at=timestamp(), cleanup_pending=True)
@@ -595,12 +605,29 @@ class Store:
             raise ValueError('球员头像信息已变化，请重新打开面板。')
         return {**player, 'player_id': observed['player_id']}, target
 
+    def applications(self, key):
+        latest = self.data.get('game_applied', {}).get(key)
+        if latest:
+            yield latest
+        yield from self.data.get('other_applications', {}).get(key, ())
+
+    def application(self, key, graphics):
+        return next((a for a in self.applications(key)
+                     if graphics is None or Path(a['graphics_dir']) == graphics), None)
+
+    def _remember_application(self, new, key, record):
+        # Preserve the other directory's restore/refresh state when the user moves back.
+        new['game_applied'] = {**self.data.get('game_applied', {}), key: record}
+        others = [a for a in self.applications(key) if Path(a['graphics_dir']) != Path(record['graphics_dir'])]
+        if others:
+            new['other_applications'] = {**self.data.get('other_applications', {}), key: others}
+
     def apply_game(self, key, candidate_id, observed, graphics_dir):
         """Apply only an explicitly confirmed candidate; roll files back if state commit fails."""
         from .fm import apply_portrait, restore_portrait
         with self.lock:
             verified, target = self._game_player(key, observed)
-            earlier = self.data.get('game_applied', {}).get(key)
+            earlier = self.application(key, graphics_dir)
             if not target:
                 raise ValueError('未识别头像类型，请重新打开球员资料页。')
             if earlier and earlier.get('mode') != 'original' and earlier['portrait_target_id'] != target:
@@ -619,9 +646,9 @@ class Store:
                       'portrait_target_id': target, 'refresh_status': 'pending', 'created_at': timestamp(),
                       'mode': 'candidate', 'operation_id': uuid.uuid4().hex}
             new = {**self.data, 'accepted': {**self.data['accepted'], key: candidate_id},
-                   'game_applied': {**self.data.get('game_applied', {}), key: record},
                    'events': [*self.data['events'],
                               {'action': 'accept_game', 'player_key': key, 'previous_id': previous, **record}]}
+            self._remember_application(new, key, record)
             try:
                 self._commit(new)
             except Exception as error:
@@ -638,8 +665,8 @@ class Store:
         from .fm import remove_portrait, restore_portrait
         with self.lock:
             verified, target = self._game_player(key, observed)
-            earlier = self.data.get('game_applied', {}).get(key)
-            if not earlier or Path(earlier['graphics_dir']).resolve() != Path(graphics_dir).resolve():
+            earlier = self.application(key, graphics_dir)
+            if not earlier:
                 raise ValueError('没有当前人物在此目录的项目头像应用记录。')
             target = earlier['portrait_target_id']
             candidate_id = earlier.get('candidate_id') or earlier.get('previous_candidate_id')
@@ -655,7 +682,7 @@ class Store:
                       'graphics_dir': str(graphics_dir), 'portrait_target_id': target,
                       'refresh_status': 'pending', 'created_at': timestamp()}
             new = self.data.copy()
-            new['game_applied'] = {**self.data.get('game_applied', {}), key: record}
+            self._remember_application(new, key, record)
             new['events'] = [*self.data['events'], {'action': 'restore_game_original', 'player_key': key, **record}]
             try:
                 self._commit(new)

@@ -31,21 +31,29 @@ class SavedPortraitTests(unittest.TestCase):
         self.assertEqual(state["accepted"], {"demo-a": self.accepted_id})
         self.assertEqual([entry["id"] for entry in state["requests"]], [self.request["id"]])
 
-    def test_deletion_protects_face_attachments_and_current_game_restore(self):
+    def test_deletion_keeps_history_but_protects_current_face_and_game_restore(self):
         old = self.accepted_id
         with self.assertRaisesRegex(ValueError, '认可'):
             self.store.delete_candidate('demo-a', old)
-        self.store.prompt('demo-a', 'match', identity_mode='preserve')
+        history = self.store.prompt('demo-a', 'match', identity_mode='preserve')
+        old_folder = self.store.image_path(old).parent
         new = self.store.save_candidate(self.request['id'], 'new.png', self.content)
         self.store.accept('demo-a', new)
-        with self.assertRaisesRegex(ValueError, '参考图'):
-            self.store.delete_candidate('demo-a', old)
+        self.store.delete_candidate('demo-a', old)
+        self.assertFalse(old_folder.exists())
+        saved = Store(self.root).data
+        self.assertEqual(saved['requests'][-1], history)
+        self.assertEqual(saved['accepted']['demo-a'], new)
+        self.assertEqual(self.store.prompt('demo-a', 'match', identity_mode='preserve')['reference_id'], new)
         applied = self.store.save_candidate(self.request['id'], 'applied.png', self.content)
         for field in ('candidate_id', 'previous_candidate_id'):
             self.store.data['game_applied'] = {'demo-a': {field: applied}}
             with self.assertRaisesRegex(ValueError, '游戏头像'):
                 self.store.delete_candidate('demo-a', applied)
-        self.assertTrue(self.store.image_path(old).is_file())
+        self.store.data['other_applications'] = {'demo-a': [{'candidate_id': applied}]}
+        self.store.data['game_applied'] = {}
+        with self.assertRaisesRegex(ValueError, '游戏头像'):
+            self.store.delete_candidate('demo-a', applied)
         self.assertTrue(self.store.image_path(applied).is_file())
 
     def test_deletion_commit_failure_preserves_images_and_interrupted_unlink_can_resume(self):

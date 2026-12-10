@@ -1,5 +1,6 @@
 """Start the local FM portrait workflow."""
 import argparse
+import os
 from pathlib import Path
 import sys
 from mymod import PROJECT_ROOT
@@ -25,13 +26,16 @@ def main():
         sys.stderr.reconfigure(encoding='utf-8')
     try:
         from mymod.server import make_server
+        local = os.environ.get('LOCALAPPDATA')
+        preference = (Path(local) / 'Sports Interactive/Football Manager 27/Preferences/version 6/user_data_location.xml'
+                      if local else None)
         server = make_server(args.port, args.data_dir, development=args.dev,
-                             owner_pid=args.owner_pid, initialize_providers=True)
+                             owner_pid=args.owner_pid, initialize_providers=True, preference=preference)
         if args.owner_pid:
             from mymod.helper_runtime import watch_owner
             watch_owner(server, args.owner_pid)
     except ModuleNotFoundError as exc:
-        print(f'缺少依赖：{exc.name}。请在 run.py 所在目录运行 python -m pip install --target .vendor -r requirements.txt', file=sys.stderr)
+        print(f'缺少依赖：{exc.name}。请运行 python -m pip install --target .vendor -r requirements.txt', file=sys.stderr)
         return 1
     except (OSError, RuntimeError) as exc:
         print(f'启动失败：{exc}', file=sys.stderr)

@@ -104,7 +104,7 @@ internal static class ProfileReader
             if (values.Count > 0) football["attributes"] = values;
         }
 
-        if (!portrait.Conflict && page.PortraitTarget(rawPlayerId, image) is { } target)
+        if (!portrait.Conflict && page.PortraitTarget(rawPlayerId, portrait.MappingImage) is { } target)
         {
             Add(facts, "is_newgen", target.Newgen, target.Evidence);
             Add(facts, "portrait_target_id", target.Newgen ? "r-" + rawPlayerId : rawPlayerId, target.Evidence);

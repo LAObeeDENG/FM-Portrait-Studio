@@ -148,15 +148,43 @@ def _linked(path):
     return path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction())
 
 
+def validate_graphics(graphics_dir, major='27', *, custom=False):
+    graphics = Path(graphics_dir)
+    root = graphics.parent
+    if (not graphics.is_absolute() or graphics.drive.startswith('\\') or '..' in graphics.parts
+            or graphics.name.lower() != 'graphics' or root == root.parent or root.name.lower() == 'graphics'
+            or any(p.endswith((' ', '.')) or any(ord(c) < 32 for c in p) for p in graphics.parts)):
+        raise ValueError('请在 FM 偏好设置中选择有效的本地用户目录。')
+    version = re.fullmatch(r'(?:Football Manager |FM\s*)(?:20)?(\d{2})', root.name, re.I)
+    if version and version[1] != major:
+        raise ValueError('当前用户目录属于其他 FM 版本，请在游戏设置中核对。')
+    if not custom and not version:
+        raise ValueError('未确认 FM 用户目录，请检查游戏偏好设置。')
+    if not root.is_dir() or (root / 'fm.exe').exists() or (graphics.exists() and not graphics.is_dir()):
+        raise ValueError('找不到可用的 FM 用户目录，请检查游戏偏好设置。')
+    if _linked(root) or _linked(graphics) or graphics.resolve() != graphics:
+        raise ValueError('头像目录包含链接，请在 FM 中选择实际目录。')
+    return graphics
+
+
+def registered_graphics(local):
+    path = local / 'portrait-roots.txt'
+    if _linked(path):
+        raise ValueError('头像目录记录含链接，请核对本地配置。')
+    return [Path(line) for line in path.read_text('utf-8').splitlines()] if path.exists() else []
+
+
+def remember_graphics(local, graphics):
+    # The uninstaller may run after FM's preferences have changed again.
+    roots = registered_graphics(local)
+    if graphics not in roots:
+        _write(local / 'portrait-roots.txt', ''.join(f'{p}\n' for p in [*roots, graphics]).encode())
+
+
 def _locate(graphics_dir, identity):
-    graphics = Path(graphics_dir).absolute()
-    if (graphics.name.lower() != "graphics" or
-            not re.fullmatch(r"Football Manager (?:20)?" + identity["game_major"], graphics.parent.name, re.I)):
-        raise ValueError("graphics 目录需要位于球员对应版本的 Football Manager 用户目录中。")
-    if not graphics.parent.is_dir():
-        raise ValueError("指定的 FM 用户目录不存在。")
+    graphics = validate_graphics(graphics_dir, identity['game_major'], custom=True)
     pack = graphics / PACK / identity["uid"]
-    for path in (graphics, pack.parent, pack, *(pack / name for name in FILES)):
+    for path in (pack.parent, pack, *(pack / name for name in FILES)):
         if _linked(path):
             raise ValueError(f"该路径是文件系统链接，请核对实际头像目录：{path}")
     return graphics, pack

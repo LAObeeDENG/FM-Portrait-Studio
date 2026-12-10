@@ -1,6 +1,6 @@
 # FM27 native portrait panel
 
-The plugin targets .NET 6. The tested host is BepInEx be.760 on Windows Steam FM27 27.1.1. Before building, prepare the SDK and generate the local game's BepInEx interop assemblies as described in the [development setup](../../../docs/development/README.md).
+The plugin targets .NET 6. The tested host is BepInEx be.760 on Windows Steam FM27 27.1.1 and 27.2.0. Before building, prepare the SDK and generate the local game's BepInEx interop assemblies as described in the [development setup](../../../docs/development/README.md).
 
 Choose `操作 → 生成头像` on the player's page to open the Unity UI Toolkit panel. The header button remains available until FM accepts the menu entry. `ProfileReader`, the verified original-portrait cache and the hair/beard registries supply player facts. Style and identity intent remain separate; a generated image is a candidate until the player explicitly adopts it. Restoring the game portrait removes only this project's mapping and retains candidates and the accepted identity reference.
 

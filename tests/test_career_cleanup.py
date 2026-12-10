@@ -28,7 +28,7 @@ class CareerCleanupTests(unittest.TestCase):
         self.graphics = self.root / 'Football Manager 27' / 'graphics'
         self.graphics.mkdir(parents=True)
         (self.store.root / 'native-settings.json').write_text(json.dumps({'graphics_dir': str(self.graphics)}))
-        self.runtime = SimpleNamespace(records=[], current=None)
+        self.runtime = SimpleNamespace(records=[], current=None, graphics=None, graphics_major='27', preference=None)
         self.jobs = SimpleNamespace(lock=RLock(), jobs={})
         self.cleanup = CareerCleanup(self.store, self.runtime, self.jobs)
 
@@ -70,6 +70,23 @@ class CareerCleanupTests(unittest.TestCase):
         self.assertFalse(scope.exists())
         self.assertTrue((active / 'r-123/config.xml').is_file())
         self.assertTrue((active / '.portrait.lock').is_file())
+
+    def test_cleanup_follows_verified_copies_across_user_directory_change(self):
+        from mymod import fm
+        _, player, candidate, save = self.career('A')
+        custom = self.root / '我的 FM 资料' / 'graphics'
+        custom.parent.mkdir()
+        self.runtime.graphics = custom
+        fm.remember_graphics(self.store.root, custom)
+        for folder in (self.graphics, custom):
+            self.store.apply_game(player['key'], candidate, {**player, 'portrait_target_id': 'r-123'}, folder)
+            switch_career_portraits(folder, self.store.root / 'backups', game_version='FM27', career_key=None)
+        self.cleanup.prune_empty_folders()
+        self.assertFalse((custom / 'MymodPortraits/r-123').exists())
+        save.unlink()
+        self.cleanup.decide('A', 'delete')
+        for folder in (self.graphics, custom):
+            self.assertFalse(list((folder.parent / 'MymodPortraits-Inactive').rglob('portrait.png')))
 
     def test_empty_career_does_not_rescan_graphics_on_each_panel_open(self):
         self.runtime.records.append({'id': 'unused', 'game_version': 'FM27', 'legacy_contexts': [],

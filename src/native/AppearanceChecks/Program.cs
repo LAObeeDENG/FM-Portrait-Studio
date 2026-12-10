@@ -12,6 +12,30 @@ void Equal<T>(string check, T actual, T expected)
 }
 
 const string id = "5101", address = "newgen_5101", description = "fixture";
+if (OperatingSystem.IsWindows())
+{
+    Equal("custom graphics folder", PortraitPaths.Pack(@"D:\我的 FM\graphics"), @"D:\我的 FM\graphics\MymodPortraits");
+    Equal("alternate separators", PortraitPaths.Pack("E:/FM/Graphics/"), @"E:\FM\Graphics\MymodPortraits");
+    foreach (string? path in new[] { null, "", "graphics", @"\FM\graphics", @"C:FM\graphics", @"C:\FM\games",
+        @"D:\FM\..\graphics", @"\\server\share\graphics", @"\\?\C:\FM\graphics", @"C:\FM:extra\graphics" })
+    {
+        try { PortraitPaths.Pack(path); }
+        catch (InvalidDataException) { checks++; continue; }
+        throw new InvalidOperationException($"Invalid graphics path accepted: {path}");
+    }
+}
+var oldCallback = typeof(Callbacks.__c__DisplayClass40_0);
+var newCallback = typeof(Callbacks.__c__DisplayClass43_0);
+foreach (var target in new[] { oldCallback, newCallback })
+{
+    var callback = PortraitCallback.Find(new[] { typeof(Callbacks.WrongEntry), target }, typeof(string), typeof(byte[]));
+    Equal("portrait callback follows signature", callback?.DeclaringType, target);
+}
+Equal("wrong texture", PortraitCallback.Find(new[] { newCallback }, typeof(string), typeof(int)), null);
+Equal("ambiguous callbacks", PortraitCallback.Find(new[] { oldCallback, newCallback }, typeof(string), typeof(byte[])), null);
+Equal("original beard registry", AppearanceValues.MaleRegistry("PlayerPortraitRenderMale_HairRegistry"), true);
+Equal("updated beard registry", AppearanceValues.MaleRegistry("PlayerPortraitRenderMale_HairRegistry_Update2"), true);
+Equal("unreviewed registry", AppearanceValues.MaleRegistry("PlayerPortraitRenderMale_HairRegistry_Update3"), false);
 var ordinary = TeamContext.Read(new[] { "甲" }, Array.Empty<string>());
 Equal("unqualified name", ordinary.Club, "甲");
 Equal("unqualified is not confirmed", ordinary.Direction, null);
@@ -48,19 +72,41 @@ foreach (var invalid in new[] { "person_5101", "newgen_r-5101", "newgen_5101x", 
 var images = new PortraitSelection<string>();
 images.AddStock("photo");
 Equal("visible stock photo", images.Image, "photo");
+Equal("visible stock contradicts stale newgen target", images.ConflictsWith(true), true);
+Equal("matching stock target", images.ConflictsWith(false), false);
 Equal("stock photo has no conflict", images.Conflict, false);
 images.AddNewgen(null);
 Equal("hidden newgen blocks numeric photo and silhouette", images.Conflict, true);
 Equal("hidden newgen has no usable image", images.Image, null);
+Equal("do not search past contradictory controls", images.NeedsLookup, false);
+Equal("hidden newgen vetoes numeric target", images.ConflictsWith(false), true);
 images.AddNewgen("visible");
 images.AddNewgen(null);
 images.AddStock("photo");
 Equal("unique visible newgen takes priority", images.Image, "visible");
 Equal("unique visible newgen resolved", images.Conflict, false);
+Equal("one visible newgen still wins over stock", images.ConflictsWith(true), false);
 images.AddNewgen("duplicate");
 images.AddStock("photo");
 Equal("two visible newgens block silhouette", images.Conflict, true);
 Equal("no duplicate image used for reference", images.Image, null);
+Equal("mixed duplicate cannot supply mapping", images.MappingImage, null);
+var copies = new PortraitSelection<string>();
+Equal("no controls do not invalidate a verified mapping", copies.ConflictsWith(true), false);
+copies.AddNewgen(null);
+Equal("hidden-only layout may have another visible header", copies.NeedsLookup, true);
+copies.AddNewgen("large");
+copies.AddNewgen("small");
+Equal("duplicates need no more searching", copies.NeedsLookup, false);
+Equal("same visible resource confirms mapping", copies.MappingImage, "large");
+Equal("no arbitrary texture for multiple controls", copies.Image, null);
+Equal("same resource is not a conflict", copies.Conflict, false);
+Equal("copies allow newgen target", copies.ConflictsWith(true), false);
+Equal("copies veto stale numeric target", copies.ConflictsWith(false), true);
+copies.AddStock("photo");
+Equal("mixed duplicate stays blocked in reverse order", copies.Conflict, true);
+Equal("mixed duplicate cannot fall back to stock", copies.MappingImage, null);
+Equal("mixed duplicate vetoes stale newgen target", copies.ConflictsWith(true), true);
 Equal("numeric cache key", AppearanceValues.CanDecode(id, address, id, address, true, description), true);
 Equal("resource cache key", AppearanceValues.CanDecode(id, address, address, id, true, description), true);
 foreach (var wrong in new[] { "51010", "005101", "newgen_51010", "newgen_x5101", "person_5101", null })
@@ -121,3 +167,22 @@ using var rows = new MemoryStream();
 zlib.CopyTo(rows);
 Equal("PNG row order and RGBA", Convert.ToHexString(rows.ToArray()), "00070809800A0B0CFF000102030004050640");
 Console.WriteLine($"{checks} appearance, identity and portrait image checks passed.");
+
+static class Callbacks
+{
+    public class __c__DisplayClass40_0
+    {
+        public string entry => "old";
+        public void _ForwardQueuedEntries_b__0(byte[] portrait) { }
+    }
+    public class __c__DisplayClass43_0
+    {
+        public string entry => "new";
+        public void _ForwardQueuedEntries_b__0(byte[] portrait) { }
+    }
+    public class WrongEntry
+    {
+        public int entry => 0;
+        public void _ForwardQueuedEntries_b__0(byte[] portrait) { }
+    }
+}

@@ -17,7 +17,8 @@ from .generation_jobs import GenerationJobs
 MAX_BODY = 23 * 1024 * 1024
 
 
-def make_server(port=8765, data_dir=None, *, development=True, owner_pid=None, initialize_providers=False):
+def make_server(port=8765, data_dir=None, *, development=True, owner_pid=None, initialize_providers=False,
+                preference=None):
     data_lock = DataLock(data_dir or PROJECT_ROOT / 'local')
     try:
         store = Store(data_dir, initialize_providers=initialize_providers)
@@ -26,7 +27,7 @@ def make_server(port=8765, data_dir=None, *, development=True, owner_pid=None, i
         data_lock.close()
         raise
     try:
-        careers = CareerRuntime(store)
+        careers = CareerRuntime(store, preference)
         jobs = GenerationJobs(store)
         cleanup = CareerCleanup(store, careers, jobs)
     except Exception:
@@ -86,7 +87,7 @@ def make_server(port=8765, data_dir=None, *, development=True, owner_pid=None, i
                     return self._send(200, fetch(query['player_key'][0], query['view_id'][0]))
                 if path == '/api/environment' and development:
                     env = store.root / 'environment.json'
-                    return self._send(200, json.loads(env.read_text(encoding='utf-8')) if env.exists() else {'status': '请运行 python tools/scripts/probe_fm.py'})
+                    return self._send(200, json.loads(env.read_text(encoding='utf-8')) if env.exists() else {'status': '请运行 python scripts/probe_fm.py'})
                 match = re.fullmatch(r'/images/([a-f0-9]{32})\.png', path)
                 if match:
                     return self._send(200, store.image_path(match[1]).read_bytes(), 'image/png')

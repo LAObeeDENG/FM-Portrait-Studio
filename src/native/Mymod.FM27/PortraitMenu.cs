@@ -35,6 +35,8 @@ public sealed partial class Plugin
     [HarmonyPatch(typeof(ContextMenuSubsystem), "OpenContextMenu", new[] { typeof(MenuContext) })]
     private static class OpenActions
     {
+        // Let other mods register first without reordering FM's menu entries.
+        [HarmonyPriority(Priority.Last)]
         private static void Prefix(MenuContext __0)
         {
             var plugin = Instance;
