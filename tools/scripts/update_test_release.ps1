@@ -124,7 +124,9 @@ function Assert-UpdateClosed {
     if ([Diagnostics.Process]::GetProcessesByName('fm').Count) { throw 'FM 正在运行，请正常退出后再更新。' }
 }
 
-function Open-UpdateLock {
+function Open-UpdateLock($Held) {
+    Assert-UpdateClosed
+    if ($Held) { return $Held }
     # Before the first game launch the backend lock does not exist. Never create a personal file.
     $lockPath = Join-Path $runtime 'local/server.lock'
     if (!(Test-UpdatePath $lockPath $false)) { return }
@@ -211,9 +213,8 @@ function Undo-Update([switch]$Preview) {
     if ($Preview) { Write-Host '检测到上次更新中断。点击安装将先恢复原版程序。'; return }
     $recoveryLock = $null
     try {
+        $recoveryLock = Open-UpdateLock $lock
         if ($backendChanged) {
-            Assert-UpdateClosed
-            if (!$lock) { $recoveryLock = Open-UpdateLock }
             $live = Get-UpdateDigest $dllPath
             if ($live) {
                 if ($live -ne $items[$last].before -and $live -ne $items[$last].after) { throw '恢复期间插件发生变化。' }
@@ -221,15 +222,12 @@ function Undo-Update([switch]$Preview) {
             }
         }
         for ($i=$last-1; $i -ge 0; $i--) {
-            Assert-UpdateClosed
-            if (!$lock -and !$recoveryLock) { $recoveryLock = Open-UpdateLock }
             Install-UpdateStep $items[$i] $i $true
         }
-        Assert-UpdateClosed
-        if (!$lock -and !$recoveryLock) { $recoveryLock = Open-UpdateLock }
+        $recoveryLock = Open-UpdateLock $recoveryLock
         Install-UpdateStep $items[$last] $last $true
         [IO.File]::Delete($updateMarker)
-    } finally { if ($recoveryLock) { $recoveryLock.Dispose() } }
+    } finally { if (!$lock -and $recoveryLock) { $recoveryLock.Dispose() } }
     Write-Host '已恢复更新前的程序文件。'
 }
 
@@ -244,7 +242,6 @@ function Read-UpdateJournal {
 
 function Update-FriendInstall {
     Assert-UpdateOwner
-    Assert-UpdateClosed
     $allowed = Get-UpdateCatalog
     $pluginKey = 'plugin/Mymod.FM27.dll'
     $obsolete = @('runtime/python/packages/PIL/_avif.cp313-win_amd64.pyd','runtime/python/packages/PIL/_imagingft.cp313-win_amd64.pyd')
@@ -266,9 +263,9 @@ function Update-FriendInstall {
             Undo-Update
         }
         Assert-UpdatePlugin $allowed[$pluginKey]
-        Assert-FriendHost
+        Assert-FriendHost -Updating
         $items = @(Get-UpdatePlan)
-        if ($Install -and !$doorstopEntry.Multiple) { Save-UnityCache (Get-UnityCache $false) }
+        if ($Install) { Save-UnityCache (Get-UnityCache $false) }
         if (!$items.Count) { Write-Host '程序已是当前版本，已核对完整性。'; return }
         Write-Host "识别到已有朋友版，须更新或修复 $($items.Count) 个程序文件。个人资料将保留。"
         if (!$Install) { Write-Host '预检通过。点击安装即可更新。'; return }
@@ -303,16 +300,17 @@ function Update-FriendInstall {
             throw
         }
         try {
-            Assert-UpdateClosed
-            if (!$lock) { $lock = Open-UpdateLock }
+            $lock = Open-UpdateLock $lock
             $originalDll = $items[-1].before
             if ((Get-UpdateDigest $dllPath) -ne $originalDll) { throw '准备备份后插件发生变化，已停止。' }
             if ($originalDll) { [IO.File]::Delete($dllPath) }
-            for ($i=0; $i -lt $items.Count; $i++) {
-                Assert-UpdateClosed
-                if (!$lock) { $lock = Open-UpdateLock }
+            # With the plugin withdrawn, update the backend as one batch. Publish the DLL last.
+            $last = $items.Count - 1
+            for ($i=0; $i -lt $last; $i++) {
                 Install-UpdateStep $items[$i] $i $false
             }
+            $lock = Open-UpdateLock $lock
+            Install-UpdateStep $items[$last] $last $false
             [IO.File]::Delete($updateMarker)
         } catch {
             $reason = $_.Exception.Message

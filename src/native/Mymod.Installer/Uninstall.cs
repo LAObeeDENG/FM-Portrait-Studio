@@ -624,12 +624,17 @@ namespace Mymod.Installer
                     string parent=Path.GetDirectoryName(plugin);
                     if (!Directory.EnumerateFileSystemEntries(parent).Any()) Directory.Delete(parent);
                 }
+                // Nesting the recovery run ID inside the archive can exceed MAX_PATH.
+                string history=Child(archive,"已停用插件");
+                int number=0;
                 foreach (string file in disabled)
                 {
-                    string history=Child(archive,@"已停用插件\" + Path.GetFileName(Path.GetDirectoryName(file)));
                     if (!Regular(history,true)) Directory.CreateDirectory(history);
                     if (!catalog.plugins.Contains(Digest(file))) throw new IOException("已停用插件在卸载期间发生变化。");
-                    File.Move(file,Child(history,Path.GetFileName(file)));
+                    string target;
+                    do { target=Child(history,(++number).ToString("D3")+"-Mymod.FM27.dll.disabled"); }
+                    while (Regular(target,false));
+                    File.Move(file,target);
                 }
                 if (Regular(cfg,false))
                 {

@@ -42,13 +42,23 @@ internal static class ProfileReader
         var labels = Texts(banner);
         if (banner.Pointer != header.Pointer) labels = labels.Concat(Texts(header));
         if (page.MenuHeader.Pointer != header.Pointer) labels = labels.Concat(Texts(page.MenuHeader));
-        foreach (var text in labels)
+        bool ReadAge(string text, string source)
         {
             var match = Age.Match(text);
-            if (!match.Success) continue;
-            Add(facts, "age", int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture), "ReportHeader: " + text);
-            if (IsoDate(text) is string dob) Add(facts, "date_of_birth", dob, "ReportHeader: " + text);
-            break;
+            if (!match.Success) return false;
+            string evidence = source + ": " + text;
+            Add(facts, "age", int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture), evidence);
+            if (IsoDate(text) is string dob) Add(facts, "date_of_birth", dob, evidence);
+            return true;
+        }
+        foreach (var text in labels)
+            if (ReadAge(text, "ReportHeader")) break;
+        if (!facts.ContainsKey("age") && image != null && PlayerPage.PhotoAgeBox(image) is {} box)
+        {
+            // Grok binds Person.Age and Person.DateOfBirth to two separate labels.
+            var parts = Texts(box).ToArray();
+            if (parts.Length == 2 && Age.IsMatch(parts[1])) Array.Reverse(parts);
+            ReadAge(string.Join(" ", parts), box.name);
         }
         // Only search the top bar, above the player's report. Other dates in the profile
         // describe contracts, birthdays or matches and are never used as the save date.

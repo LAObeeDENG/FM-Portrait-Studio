@@ -1,6 +1,6 @@
 # 开发与构建
 
-以下命令在 Windows 的仓库根目录运行。后台源码和原生插件在 `src/`，开发脚本和配置模板在 `tools/`。游戏接入已在 Steam 版 FM27 27.1.1、27.2.0 和 BepInEx be.760 上测试。
+以下命令在 Windows 的仓库根目录运行。后台源码和原生插件在 `src/`，开发脚本和配置模板在 `tools/`。游戏接入已在 Steam 版 FM27 27.1.1、27.2.0、27.2.1 上使用 BepInEx be.760 实测。be.793 和 be.794 已在隔离环境验证安装、更新与卸载。
 
 [游戏接入](CAREER_CONTEXT.md#游戏内接入) · [本机接口](CONTRACTS.md) · [生图协议](CONTRACTS.md#图片服务协议) · [打包](BUILD.md)
 

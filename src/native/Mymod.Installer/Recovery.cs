@@ -208,7 +208,7 @@ namespace Mymod.Installer
             using (var hash = SHA256.Create())
             using (var input = File.OpenRead(proxy))
             {
-                // Official x64 Doorstop proxies in be.760 and be.793, as in install_test_release.ps1.
+                // Official x64 Doorstop proxies in be.760, be.793 and be.794, as in install_test_release.ps1.
                 string digest = BitConverter.ToString(hash.ComputeHash(input)).Replace("-", "");
                 if (digest != "8C6CDBC38836DEE87E3368F5DE1994D7C0CCEBF29E4CE7ABA3C0981F9375412C" &&
                     digest != "0F39399EBA05DEA9419781187AE2A6B0555AFCDF1859F1319B6213BE7729013B")

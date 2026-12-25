@@ -45,8 +45,7 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
                 // A skin may hide just the portrait or move the entire player banner.
                 if (multiple || Unique(header, "PlayerReportHeaderRemapper", out _) is not {} binding ||
                     Plugin.BoundId(binding) is not string idValue) return null;
-                var report = header.parent;
-                while (report != null && report.name != "PlayerReport") report = report.parent;
+                var report = Ancestor(header, "PlayerReport");
                 if (report == null) return null;
                 var moved = Unique(report, "MovedPlayerReportHeader", out multiple);
                 if (multiple) return null;
@@ -209,21 +208,37 @@ internal sealed record PlayerPage(VisualElement Scope, VisualElement Header, (st
             }
         }
 
+        // Grok may show the same portrait twice. Prefer the report's dedicated
+        // photo card only when it contains this player's visible newgen resource.
+        var report = Ancestor(Header, "PlayerReport");
+        if (report != null && Unique(report, "WhiteSkin-PhotoCardPicture", out _) is {} card)
+        {
+            Scan(card);
+            if (result.MappingImage?.m_imageAddressableID == newgen) return result;
+        }
         Scan(Scope);
-        if (result.NeedsLookup && ExtraPortraitScope(id) is {} extra) Scan(extra);
+        if (result.NeedsLookup && ExtraPortraitScope(id, report) is {} extra) Scan(extra);
         return result;
     }
 
-    private VisualElement? ExtraPortraitScope(string id)
+    private static VisualElement? Ancestor(VisualElement element, string name)
+    {
+        for (var node = element.parent; node != null; node = node.parent)
+            if (node.name == name) return node;
+        return null;
+    }
+
+    // Only use the age next to a portrait already matched to this player.
+    internal static VisualElement? PhotoAgeBox(VisualElement image) =>
+        Ancestor(image, "WhiteSkin-PhotoColumn") is {} column
+            ? Unique(column, "WhiteSkin-PersonalAgeBox", out _) : null;
+
+    private VisualElement? ExtraPortraitScope(string id, VisualElement? report)
     {
         // Resolve only sets a separate menu header after matching both player IDs.
         if (MenuHeader.Pointer != Header.Pointer)
             return Scope.Contains(MenuHeader) || MenuHeader.Contains(Scope) ? null : MenuHeader;
-        if (Scope.Pointer != Header.Pointer) return null;
-
-        var report = Header.parent;
-        while (report != null && report.name != "PlayerReport") report = report.parent;
-        if (report == null) return null;
+        if (Scope.Pointer != Header.Pointer || report == null) return null;
         VisualElement? extra = null;
         foreach (var node in report.Query<VisualElement>("PlayerReportHeaderRemapper", (string?)null).ToList())
         {

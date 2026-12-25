@@ -34,15 +34,7 @@ function File-Sha256([string]$Path) {
 }
 
 function Open-PackStream([string]$Relative) {
-    $slash = $Relative.IndexOf('/')
-    if ($slash -gt 0) {
-        $section = $Relative.Substring(0, $slash)
-        if ($archives.ContainsKey($section)) {
-            $entry = $archives[$section].GetEntry($Relative.Substring($slash + 1))
-            if ($null -eq $entry -or !$entry.Name) { throw "组件压缩包缺少文件：$Relative" }
-            return $entry.Open()
-        }
-    }
+    if ($packed.ContainsKey($Relative)) { return $packed[$Relative].Open() }
     return [IO.File]::OpenRead((Join-Path $PSScriptRoot $Relative))
 }
 
@@ -82,14 +74,23 @@ function Assert-PackRelative([string]$Relative) {
     }
 }
 
-function Get-HostAssembly([string]$Name) {
-    $path = Join-Path $gameRoot "BepInEx\core\$Name.dll"
-    if (!(Test-UpdatePath $path $false)) { throw "已有加载器缺少 $Name.dll。请用原补丁修复，已保留现有文件。" }
-    # Read assembly metadata without running code from the game directory.
-    try { $assembly = [Reflection.AssemblyName]::GetAssemblyName($path) }
-    catch { throw "无法识别 $Name.dll。请检查原补丁是否完整。" }
-    if ($assembly.Name -ne $Name) { throw "已有加载器的 $Name.dll 与文件名不符，请检查原补丁。" }
-    return $assembly.Version
+function Get-HostVersion([string[]]$Names) {
+    # Each family ships together. Read metadata only, without loading game code.
+    $first = $null
+    foreach ($name in $Names) {
+        $path = Join-Path $gameRoot "BepInEx\core\$name.dll"
+        if (!(Test-UpdatePath $path $false)) { throw "已有加载器缺少 $name.dll。请用原补丁修复，已保留现有文件。" }
+        try { $assembly = [Reflection.AssemblyName]::GetAssemblyName($path) }
+        catch { throw "无法识别 $name.dll。请检查原补丁是否完整。" }
+        if ($assembly.Name -ne $name) { throw "已有加载器的 $name.dll 与文件名不符，请检查原补丁。" }
+        $product = [Diagnostics.FileVersionInfo]::GetVersionInfo($path).ProductVersion
+        if (!$first) {
+            $first = @{ Version=$assembly.Version; Product=$product }
+        } elseif ($assembly.Version -ne $first.Version -or $product -ne $first.Product) {
+            throw "加载器组件混装，$name 与 $($Names[0]) 版本不同。请用原补丁修复，已保留现有文件。"
+        }
+    }
+    return $first
 }
 
 function Test-OtherPlugins {
@@ -115,6 +116,8 @@ function Test-StockHost {
 # be.760 reuses a ZIP by name, even if a previous download was interrupted.
 # Fetch before the first installation writes anything, and never execute downloaded code here.
 function Get-UnityCache([bool]$NewHost) {
+    # Multiple proxies belong to the existing setup. Never repair its cache or stamp.
+    if ($doorstopEntry.Multiple) { return }
     $stale = $null
     if (!$NewHost) {
         $core = Join-Path $gameRoot 'BepInEx\interop\UnityEngine.CoreModule.dll'
@@ -188,7 +191,7 @@ function Save-UnityCache($Cache) {
 }
 
 function Find-Doorstop {
-    # Official x64 Doorstop 4.5 (be.760) and 4.6 (be.793). Only 4.6 exports DXGI.
+    # Official x64 Doorstop 4.5 (be.760) and 4.6 (be.793/794). Only 4.6 exports DXGI.
     $v46 = '0F39399EBA05DEA9419781187AE2A6B0555AFCDF1859F1319B6213BE7729013B'
     $known = @()
     $other = @()
@@ -206,23 +209,26 @@ function Find-Doorstop {
     return @{ Name=($known -join '、'); Multiple=($known.Count -gt 1); Other=($other -join '、') }
 }
 
-function Assert-FriendHost([string]$ProxyPath) {
+function Assert-FriendHost([string]$ProxyPath, [switch]$Updating) {
     $doorstop = Join-Path $gameRoot 'doorstop_config.ini'
-    $build = $null
-    foreach ($name in 'BepInEx.Core','BepInEx.Unity.IL2CPP','BepInEx.Unity.Common','BepInEx.Preloader.Core') {
-        $version = Get-HostAssembly $name
-        $product = (Get-Item -LiteralPath (Join-Path $gameRoot "BepInEx\core\$name.dll")).VersionInfo.ProductVersion
-        if ($version -ne [version]'6.0.0.0' -or $product -notmatch '^6\.0\.0-be\.\d+(\+[0-9a-f]+)?$') {
-            throw "不支持当前加载器（$name $version）。需要 BepInEx 6 IL2CPP x64，已保留原补丁。"
-        }
-        if ($build -and $build -ne $product) { throw "BepInEx 组件混装，$name 版本不同。请用原补丁修复。" }
-        $build = $product
+    $bep = Get-HostVersion 'BepInEx.Core','BepInEx.Unity.IL2CPP','BepInEx.Unity.Common','BepInEx.Preloader.Core'
+    if ($bep.Version -ne [version]'6.0.0.0' -or $bep.Product -notmatch '^6\.0\.0-be\.\d+(\+[0-9a-f]+)?$') {
+        throw "不支持当前加载器（BepInEx $($bep.Version)）。需要 BepInEx 6 IL2CPP x64，已保留原补丁。"
     }
-    $interop = Get-HostAssembly 'Il2CppInterop.Runtime'
-    $harmony = Get-HostAssembly '0Harmony'
-    if ($interop -lt [version]'1.5.1.0' -or $interop -ge [version]'1.6.0.0' -or
-        $harmony -lt [version]'2.10.2.0' -or $harmony.Major -ne 2) {
-        throw "当前依赖版本暂不支持（Il2CppInterop $interop，Harmony $harmony）。已保留原补丁。"
+    $build = $bep.Product.Split('+')[0]
+    $interop = Get-HostVersion 'Il2CppInterop.Runtime','Il2CppInterop.Common','Il2CppInterop.Generator','Il2CppInterop.HarmonySupport'
+    if ($build -eq '6.0.0-be.794') {
+        if ($interop.Version -ne [version]'1.6.0.0' -or $interop.Product -notmatch '^1\.6\.0-ci\.1191(\+[0-9a-f]+)?$') {
+            throw "BepInEx be.794 的 Il2CppInterop 版本不匹配（$($interop.Product)）。请用原补丁修复，已保留现有文件。"
+        }
+        # The 1.6 runtime requires this Windows assembly, absent in be.793.
+        $null = Get-HostVersion 'TerraFX.Interop.Windows'
+    } elseif ($interop.Version -lt [version]'1.5.1.0' -or $interop.Version -ge [version]'1.6.0.0') {
+        throw "暂未适配 BepInEx $build 与 Il2CppInterop $($interop.Version) 的组合。请保留原补丁并反馈这段记录。"
+    }
+    $harmony = (Get-HostVersion '0Harmony').Version
+    if ($harmony -lt [version]'2.10.2.0' -or $harmony.Major -ne 2) {
+        throw "当前 Harmony 版本暂不支持（$harmony）。已保留原补丁。"
     }
     $entry = $doorstopEntry.Name
     if ($ProxyPath) {
@@ -234,13 +240,19 @@ function Assert-FriendHost([string]$ProxyPath) {
     if (!$entry) {
         $reason = if ($doorstopEntry.Other) { "未识别 Doorstop 版本：$($doorstopEntry.Other)" }
                   else { '未找到启动文件 winhttp.dll、version.dll 或 dxgi.dll' }
-        throw "$reason。BepInEx $($build.Split('+')[0])，Il2CppInterop $interop。请反馈这段记录和现有插件的名称、版本或下载链接，无需删除文件。"
+        throw "$reason。BepInEx $build，Il2CppInterop $($interop.Version)。请反馈这段记录和现有插件的名称、版本或下载链接，无需删除文件。"
     }
     $general = Get-UpdateIni $doorstop 'General'
-    if (($general.target_assembly -replace '/', '\') -ne 'BepInEx\core\BepInEx.Unity.IL2CPP.dll') {
+    $target = [IO.Path]::Combine($gameRoot, [string]$general.target_assembly)
+    if ([IO.Path]::GetFullPath($target) -ne (Join-Path $gameRoot 'BepInEx\core\BepInEx.Unity.IL2CPP.dll')) {
         throw '现有插件加载器使用其他入口，已保留其配置。'
     }
     if ($general.enabled -ne 'true') { throw '现有 BepInEx 加载器已停用。请确认需要恢复全部插件并明确恢复加载器后再运行。' }
+    # A missing key defaults to false. Keep existing installations updatable.
+    if ($doorstopEntry.Multiple -and !$Updating -and $general.ContainsKey('ignore_disable_switch') -and
+        $general.ignore_disable_switch -ne 'false') {
+        throw "多个 Doorstop 入口（$entry）可能重复加载。首次安装已暂停，请保留原文件并反馈此记录（ignore_disable_switch）。"
+    }
     $loader = Get-UpdateIni $doorstop 'Il2Cpp'
     foreach ($setting in @('coreclr_path', 'corlib_dir')) {
         $component = $loader[$setting]
@@ -251,11 +263,7 @@ function Assert-FriendHost([string]$ProxyPath) {
             throw '现有插件加载器的运行组件不完整，已保留，请联系测试包提供者核对。'
         }
     }
-    if ($doorstopEntry.Multiple) {
-        Write-Host "检测到共享加载器（$entry），仅更新头像工具。"
-    } else {
-        Write-Host "复用已有 BepInEx $($build.Split('+')[0])（$entry），保留公共组件和配置。"
-    }
+    Write-Host "复用已有 BepInEx $build（$entry），保留公共组件和配置。"
 }
 
 function Install-Package {
@@ -263,8 +271,9 @@ if (!(Test-Path -LiteralPath (Join-Path $gameRoot 'fm.exe') -PathType Leaf)) {
     throw '请选择包含 fm.exe 的 Football Manager 27 游戏目录。'
 }
 
-$runtimeFiles = @()
-$hostFiles = @()
+$runtimeFiles = [Collections.Generic.List[string]]::new()
+$hostFiles = [Collections.Generic.List[string]]::new()
+$packed = @{}
 $hashByPath = @{}
 Write-Host '正在核对安装文件…'
 foreach ($line in [IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'FILES.sha256'))) {
@@ -274,11 +283,16 @@ foreach ($line in [IO.File]::ReadAllLines((Join-Path $PSScriptRoot 'FILES.sha256
     Assert-PackRelative $relative
     if ($hashByPath.ContainsKey($relative)) { throw "文件清单路径重复：$relative" }
     $hashByPath[$relative] = $digest
-    $reader = Open-PackStream $relative
-    try { $actual = Stream-Sha256 $reader } finally { $reader.Dispose() }
-    if ($actual -ne $digest) { throw "文件校验失败：$relative" }
-    if ($relative.StartsWith('runtime/')) { $runtimeFiles += $relative.Substring(8) }
-    if ($relative.StartsWith('host/')) { $hostFiles += $relative.Substring(5) }
+    # Verify each payload ZIP as a whole. Open its entries only when copying them.
+    if ($relative -match '^(runtime|host)/(.+)$') {
+        $section, $name = $Matches[1], $Matches[2]
+        $entry = $archives[$section].GetEntry($name)
+        if (!$entry) { throw "组件压缩包缺少文件：$relative" }
+        $packed[$relative] = $entry
+        if ($section -eq 'runtime') { $runtimeFiles.Add($name) } else { $hostFiles.Add($name) }
+    } elseif ((File-Sha256 (Join-Path $PSScriptRoot $relative)) -ne $digest) {
+        throw "文件校验失败：$relative"
+    }
 }
 if (!$runtimeFiles.Contains('run.py') -or !$runtimeFiles.Contains('python/pythonw.exe') -or !$runtimeFiles.Contains('卸载头像工具.exe') -or
     !$hostFiles.Contains('winhttp.dll') -or !$hashByPath.ContainsKey('plugin/Mymod.FM27.dll') -or !$hashByPath.ContainsKey('Update.ps1') -or
@@ -296,9 +310,6 @@ if (!$retry -and ((Test-Path -LiteralPath $updateMarker) -or (Test-Path -Literal
     (Test-Path -LiteralPath $dllPath) -or (Test-Path -LiteralPath $cfgPath))) {
     Update-FriendInstall
     return
-}
-if ($doorstopEntry.Multiple) {
-    throw "发现多个 Doorstop 启动文件：$($doorstopEntry.Name)。首次安装已暂停。请保留文件，反馈安装记录和已有补丁名称。"
 }
 $proxy = Join-Path $gameRoot 'winhttp.dll'
 $doorstop = Join-Path $gameRoot 'doorstop_config.ini'

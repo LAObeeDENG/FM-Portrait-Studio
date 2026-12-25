@@ -21,7 +21,7 @@ using UnityEngine.UIElements;
 
 namespace Mymod.FM27;
 
-[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.6")]
+[BepInPlugin("local.mymod.fm27", "Mymod FM27 Portrait Panel", "0.7.7")]
 public sealed partial class Plugin : BasePlugin
 {
     internal static Plugin? Instance;
@@ -374,6 +374,8 @@ public sealed partial class Plugin : BasePlugin
                 _panel.SetConnected(true);
                 _panel.SetStatus("");
                 Evidence("backend_connected", name, id);
+                if (context.PortraitTarget == null)
+                    Log.LogInfo($"Missing portrait mapping: id={context.PlayerId}, scope={page.Scope.name}, header={page.Header.name}");
                 _kitTask = _client.Assets(context);
                 // Ignore any older settings response still in flight from the unbound view.
                 _catalogTask = null;
